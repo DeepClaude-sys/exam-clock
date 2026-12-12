@@ -1,0 +1,764 @@
+{
+  "description": "桌面时钟宣传片节拍表：120 BPM，每 0.5 秒一拍（4 拍一小节）。镜头切换全部落在拍点上；剪映里把音乐的重拍对齐 cut=true 的拍点即可卡点。",
+  "bpm": 120,
+  "beatSeconds": 0.5,
+  "fps": 30,
+  "duration": 32,
+  "shots": [
+    {
+      "shot": 1,
+      "name": "钩子：光点 → 光环 → 问句被吸入",
+      "start": 0,
+      "end": 3,
+      "startFrame": 0,
+      "endFrame": 90,
+      "beats": 6
+    },
+    {
+      "shot": 2,
+      "name": "主角登场：真实时钟界面",
+      "start": 3,
+      "end": 7,
+      "startFrame": 90,
+      "endFrame": 210,
+      "beats": 8
+    },
+    {
+      "shot": 3,
+      "name": "倒计时与进度线（时间压缩）",
+      "start": 7,
+      "end": 12,
+      "startFrame": 210,
+      "endFrame": 360,
+      "beats": 10
+    },
+    {
+      "shot": 4,
+      "name": "动态壁纸（示意桌面）",
+      "start": 12,
+      "end": 16,
+      "startFrame": 360,
+      "endFrame": 480,
+      "beats": 8
+    },
+    {
+      "shot": 5,
+      "name": "玻璃设置窗口",
+      "start": 16,
+      "end": 21,
+      "startFrame": 480,
+      "endFrame": 630,
+      "beats": 10
+    },
+    {
+      "shot": 6,
+      "name": "就地编辑与撤销",
+      "start": 21,
+      "end": 24,
+      "startFrame": 630,
+      "endFrame": 720,
+      "beats": 6
+    },
+    {
+      "shot": 7,
+      "name": "由 Claude Code 编写",
+      "start": 24,
+      "end": 27,
+      "startFrame": 720,
+      "endFrame": 810,
+      "beats": 6
+    },
+    {
+      "shot": 8,
+      "name": "轻与安心",
+      "start": 27,
+      "end": 29,
+      "startFrame": 810,
+      "endFrame": 870,
+      "beats": 4
+    },
+    {
+      "shot": 9,
+      "name": "结尾：图标与信息",
+      "start": 29,
+      "end": 32,
+      "startFrame": 870,
+      "endFrame": 960,
+      "beats": 6
+    }
+  ],
+  "cuts": [
+    {
+      "time": 3,
+      "frame": 90,
+      "beatIndex": 6
+    },
+    {
+      "time": 7,
+      "frame": 210,
+      "beatIndex": 14
+    },
+    {
+      "time": 12,
+      "frame": 360,
+      "beatIndex": 24
+    },
+    {
+      "time": 16,
+      "frame": 480,
+      "beatIndex": 32
+    },
+    {
+      "time": 21,
+      "frame": 630,
+      "beatIndex": 42
+    },
+    {
+      "time": 24,
+      "frame": 720,
+      "beatIndex": 48
+    },
+    {
+      "time": 27,
+      "frame": 810,
+      "beatIndex": 54
+    },
+    {
+      "time": 29,
+      "frame": 870,
+      "beatIndex": 58
+    }
+  ],
+  "accents": [
+    {
+      "time": 1.72,
+      "frame": 52,
+      "onBeat": false,
+      "name": "光环闭合"
+    },
+    {
+      "time": 3,
+      "frame": 90,
+      "onBeat": true,
+      "name": "光环炸开"
+    },
+    {
+      "time": 7,
+      "frame": 210,
+      "onBeat": true,
+      "name": "推近进度线"
+    },
+    {
+      "time": 9.8,
+      "frame": 294,
+      "onBeat": false,
+      "name": "进入最后 15 分钟（琥珀色）"
+    },
+    {
+      "time": 11,
+      "frame": 330,
+      "onBeat": true,
+      "name": "考试结束"
+    },
+    {
+      "time": 13.3,
+      "frame": 399,
+      "onBeat": false,
+      "name": "时钟落进壁纸"
+    },
+    {
+      "time": 17,
+      "frame": 510,
+      "onBeat": true,
+      "name": "翻页：外观"
+    },
+    {
+      "time": 18,
+      "frame": 540,
+      "onBeat": true,
+      "name": "翻页：提醒"
+    },
+    {
+      "time": 19,
+      "frame": 570,
+      "onBeat": true,
+      "name": "翻页：壁纸"
+    },
+    {
+      "time": 20,
+      "frame": 600,
+      "onBeat": true,
+      "name": "翻页：通用"
+    },
+    {
+      "time": 22.6,
+      "frame": 678,
+      "onBeat": false,
+      "name": "卡片碎裂"
+    },
+    {
+      "time": 23.1,
+      "frame": 693,
+      "onBeat": false,
+      "name": "撤销倒带"
+    },
+    {
+      "time": 26.2,
+      "frame": 786,
+      "onBeat": false,
+      "name": "构建成功"
+    },
+    {
+      "time": 27,
+      "frame": 810,
+      "onBeat": true,
+      "name": "标签 1"
+    },
+    {
+      "time": 27.5,
+      "frame": 825,
+      "onBeat": true,
+      "name": "标签 2"
+    },
+    {
+      "time": 28,
+      "frame": 840,
+      "onBeat": true,
+      "name": "标签 3"
+    },
+    {
+      "time": 29,
+      "frame": 870,
+      "onBeat": true,
+      "name": "收回光环"
+    },
+    {
+      "time": 30,
+      "frame": 900,
+      "onBeat": true,
+      "name": "图标成形"
+    }
+  ],
+  "beats": [
+    {
+      "index": 0,
+      "time": 0,
+      "frame": 0,
+      "bar": 1,
+      "beatInBar": 1,
+      "cut": false
+    },
+    {
+      "index": 1,
+      "time": 0.5,
+      "frame": 15,
+      "bar": 1,
+      "beatInBar": 2,
+      "cut": false
+    },
+    {
+      "index": 2,
+      "time": 1,
+      "frame": 30,
+      "bar": 1,
+      "beatInBar": 3,
+      "cut": false
+    },
+    {
+      "index": 3,
+      "time": 1.5,
+      "frame": 45,
+      "bar": 1,
+      "beatInBar": 4,
+      "cut": false
+    },
+    {
+      "index": 4,
+      "time": 2,
+      "frame": 60,
+      "bar": 2,
+      "beatInBar": 1,
+      "cut": false
+    },
+    {
+      "index": 5,
+      "time": 2.5,
+      "frame": 75,
+      "bar": 2,
+      "beatInBar": 2,
+      "cut": false
+    },
+    {
+      "index": 6,
+      "time": 3,
+      "frame": 90,
+      "bar": 2,
+      "beatInBar": 3,
+      "cut": true
+    },
+    {
+      "index": 7,
+      "time": 3.5,
+      "frame": 105,
+      "bar": 2,
+      "beatInBar": 4,
+      "cut": false
+    },
+    {
+      "index": 8,
+      "time": 4,
+      "frame": 120,
+      "bar": 3,
+      "beatInBar": 1,
+      "cut": false
+    },
+    {
+      "index": 9,
+      "time": 4.5,
+      "frame": 135,
+      "bar": 3,
+      "beatInBar": 2,
+      "cut": false
+    },
+    {
+      "index": 10,
+      "time": 5,
+      "frame": 150,
+      "bar": 3,
+      "beatInBar": 3,
+      "cut": false
+    },
+    {
+      "index": 11,
+      "time": 5.5,
+      "frame": 165,
+      "bar": 3,
+      "beatInBar": 4,
+      "cut": false
+    },
+    {
+      "index": 12,
+      "time": 6,
+      "frame": 180,
+      "bar": 4,
+      "beatInBar": 1,
+      "cut": false
+    },
+    {
+      "index": 13,
+      "time": 6.5,
+      "frame": 195,
+      "bar": 4,
+      "beatInBar": 2,
+      "cut": false
+    },
+    {
+      "index": 14,
+      "time": 7,
+      "frame": 210,
+      "bar": 4,
+      "beatInBar": 3,
+      "cut": true
+    },
+    {
+      "index": 15,
+      "time": 7.5,
+      "frame": 225,
+      "bar": 4,
+      "beatInBar": 4,
+      "cut": false
+    },
+    {
+      "index": 16,
+      "time": 8,
+      "frame": 240,
+      "bar": 5,
+      "beatInBar": 1,
+      "cut": false
+    },
+    {
+      "index": 17,
+      "time": 8.5,
+      "frame": 255,
+      "bar": 5,
+      "beatInBar": 2,
+      "cut": false
+    },
+    {
+      "index": 18,
+      "time": 9,
+      "frame": 270,
+      "bar": 5,
+      "beatInBar": 3,
+      "cut": false
+    },
+    {
+      "index": 19,
+      "time": 9.5,
+      "frame": 285,
+      "bar": 5,
+      "beatInBar": 4,
+      "cut": false
+    },
+    {
+      "index": 20,
+      "time": 10,
+      "frame": 300,
+      "bar": 6,
+      "beatInBar": 1,
+      "cut": false
+    },
+    {
+      "index": 21,
+      "time": 10.5,
+      "frame": 315,
+      "bar": 6,
+      "beatInBar": 2,
+      "cut": false
+    },
+    {
+      "index": 22,
+      "time": 11,
+      "frame": 330,
+      "bar": 6,
+      "beatInBar": 3,
+      "cut": false
+    },
+    {
+      "index": 23,
+      "time": 11.5,
+      "frame": 345,
+      "bar": 6,
+      "beatInBar": 4,
+      "cut": false
+    },
+    {
+      "index": 24,
+      "time": 12,
+      "frame": 360,
+      "bar": 7,
+      "beatInBar": 1,
+      "cut": true
+    },
+    {
+      "index": 25,
+      "time": 12.5,
+      "frame": 375,
+      "bar": 7,
+      "beatInBar": 2,
+      "cut": false
+    },
+    {
+      "index": 26,
+      "time": 13,
+      "frame": 390,
+      "bar": 7,
+      "beatInBar": 3,
+      "cut": false
+    },
+    {
+      "index": 27,
+      "time": 13.5,
+      "frame": 405,
+      "bar": 7,
+      "beatInBar": 4,
+      "cut": false
+    },
+    {
+      "index": 28,
+      "time": 14,
+      "frame": 420,
+      "bar": 8,
+      "beatInBar": 1,
+      "cut": false
+    },
+    {
+      "index": 29,
+      "time": 14.5,
+      "frame": 435,
+      "bar": 8,
+      "beatInBar": 2,
+      "cut": false
+    },
+    {
+      "index": 30,
+      "time": 15,
+      "frame": 450,
+      "bar": 8,
+      "beatInBar": 3,
+      "cut": false
+    },
+    {
+      "index": 31,
+      "time": 15.5,
+      "frame": 465,
+      "bar": 8,
+      "beatInBar": 4,
+      "cut": false
+    },
+    {
+      "index": 32,
+      "time": 16,
+      "frame": 480,
+      "bar": 9,
+      "beatInBar": 1,
+      "cut": true
+    },
+    {
+      "index": 33,
+      "time": 16.5,
+      "frame": 495,
+      "bar": 9,
+      "beatInBar": 2,
+      "cut": false
+    },
+    {
+      "index": 34,
+      "time": 17,
+      "frame": 510,
+      "bar": 9,
+      "beatInBar": 3,
+      "cut": false
+    },
+    {
+      "index": 35,
+      "time": 17.5,
+      "frame": 525,
+      "bar": 9,
+      "beatInBar": 4,
+      "cut": false
+    },
+    {
+      "index": 36,
+      "time": 18,
+      "frame": 540,
+      "bar": 10,
+      "beatInBar": 1,
+      "cut": false
+    },
+    {
+      "index": 37,
+      "time": 18.5,
+      "frame": 555,
+      "bar": 10,
+      "beatInBar": 2,
+      "cut": false
+    },
+    {
+      "index": 38,
+      "time": 19,
+      "frame": 570,
+      "bar": 10,
+      "beatInBar": 3,
+      "cut": false
+    },
+    {
+      "index": 39,
+      "time": 19.5,
+      "frame": 585,
+      "bar": 10,
+      "beatInBar": 4,
+      "cut": false
+    },
+    {
+      "index": 40,
+      "time": 20,
+      "frame": 600,
+      "bar": 11,
+      "beatInBar": 1,
+      "cut": false
+    },
+    {
+      "index": 41,
+      "time": 20.5,
+      "frame": 615,
+      "bar": 11,
+      "beatInBar": 2,
+      "cut": false
+    },
+    {
+      "index": 42,
+      "time": 21,
+      "frame": 630,
+      "bar": 11,
+      "beatInBar": 3,
+      "cut": true
+    },
+    {
+      "index": 43,
+      "time": 21.5,
+      "frame": 645,
+      "bar": 11,
+      "beatInBar": 4,
+      "cut": false
+    },
+    {
+      "index": 44,
+      "time": 22,
+      "frame": 660,
+      "bar": 12,
+      "beatInBar": 1,
+      "cut": false
+    },
+    {
+      "index": 45,
+      "time": 22.5,
+      "frame": 675,
+      "bar": 12,
+      "beatInBar": 2,
+      "cut": false
+    },
+    {
+      "index": 46,
+      "time": 23,
+      "frame": 690,
+      "bar": 12,
+      "beatInBar": 3,
+      "cut": false
+    },
+    {
+      "index": 47,
+      "time": 23.5,
+      "frame": 705,
+      "bar": 12,
+      "beatInBar": 4,
+      "cut": false
+    },
+    {
+      "index": 48,
+      "time": 24,
+      "frame": 720,
+      "bar": 13,
+      "beatInBar": 1,
+      "cut": true
+    },
+    {
+      "index": 49,
+      "time": 24.5,
+      "frame": 735,
+      "bar": 13,
+      "beatInBar": 2,
+      "cut": false
+    },
+    {
+      "index": 50,
+      "time": 25,
+      "frame": 750,
+      "bar": 13,
+      "beatInBar": 3,
+      "cut": false
+    },
+    {
+      "index": 51,
+      "time": 25.5,
+      "frame": 765,
+      "bar": 13,
+      "beatInBar": 4,
+      "cut": false
+    },
+    {
+      "index": 52,
+      "time": 26,
+      "frame": 780,
+      "bar": 14,
+      "beatInBar": 1,
+      "cut": false
+    },
+    {
+      "index": 53,
+      "time": 26.5,
+      "frame": 795,
+      "bar": 14,
+      "beatInBar": 2,
+      "cut": false
+    },
+    {
+      "index": 54,
+      "time": 27,
+      "frame": 810,
+      "bar": 14,
+      "beatInBar": 3,
+      "cut": true
+    },
+    {
+      "index": 55,
+      "time": 27.5,
+      "frame": 825,
+      "bar": 14,
+      "beatInBar": 4,
+      "cut": false
+    },
+    {
+      "index": 56,
+      "time": 28,
+      "frame": 840,
+      "bar": 15,
+      "beatInBar": 1,
+      "cut": false
+    },
+    {
+      "index": 57,
+      "time": 28.5,
+      "frame": 855,
+      "bar": 15,
+      "beatInBar": 2,
+      "cut": false
+    },
+    {
+      "index": 58,
+      "time": 29,
+      "frame": 870,
+      "bar": 15,
+      "beatInBar": 3,
+      "cut": true
+    },
+    {
+      "index": 59,
+      "time": 29.5,
+      "frame": 885,
+      "bar": 15,
+      "beatInBar": 4,
+      "cut": false
+    },
+    {
+      "index": 60,
+      "time": 30,
+      "frame": 900,
+      "bar": 16,
+      "beatInBar": 1,
+      "cut": false
+    },
+    {
+      "index": 61,
+      "time": 30.5,
+      "frame": 915,
+      "bar": 16,
+      "beatInBar": 2,
+      "cut": false
+    },
+    {
+      "index": 62,
+      "time": 31,
+      "frame": 930,
+      "bar": 16,
+      "beatInBar": 3,
+      "cut": false
+    },
+    {
+      "index": 63,
+      "time": 31.5,
+      "frame": 945,
+      "bar": 16,
+      "beatInBar": 4,
+      "cut": false
+    },
+    {
+      "index": 64,
+      "time": 32,
+      "frame": 960,
+      "bar": 17,
+      "beatInBar": 1,
+      "cut": false
+    }
+  ]
+}

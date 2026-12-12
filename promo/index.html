@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>桌面时钟 · 宣传片</title>
+<!--
+  桌面时钟宣传动效。由统一时间轴驱动：promo.seek(t) 把画面定格到 t 秒。
+  需要通过 promo/server.js 打开（它负责把软件真实界面 src/ExamClock/Web/*.html 接上虚拟时钟）。
+  预览：node promo/server.js 后打开 http://127.0.0.1:8765/promo/index.html（加 ?layout=v 为竖屏，加 &play 自动播放）
+  渲染：node promo/render.js（见 promo/README.md）
+-->
+<style>
+@font-face { font-family: "PromoSans"; src: url(fonts/NotoSansSC-promo.woff2) format("woff2"); font-weight: 100 900; font-display: block; }
+@font-face { font-family: "PromoMono"; src: url(fonts/JetBrainsMono-promo.woff2) format("woff2"); font-weight: 100 800; font-display: block; }
+html, body { margin: 0; background: #000; overflow: hidden; }
+#stage { position: relative; overflow: hidden; background: #0E0E10; font-family: "PromoSans", sans-serif; }
+#world { position: absolute; inset: 0; z-index: 10; perspective: 1800px; perspective-origin: 50% 50%; transform-style: preserve-3d; }
+#vignette { position: absolute; inset: 0; z-index: 30; pointer-events: none; }
+
+/* 悬浮窗口：阴影 + 玻璃厚度 + 窗体（里面是软件真实界面 iframe） */
+.win3d { position: absolute; left: 50%; top: 50%; transform-style: preserve-3d; visibility: hidden; }
+.wshadow { position: absolute; left: -22%; top: -14%; width: 144%; height: 150%; background-size: 100% 100%; transform: translateZ(-60px); opacity: 0.9; }
+.wslab { position: absolute; inset: 0; border-radius: 20px; transform: translateZ(-16px);
+  background: linear-gradient(150deg, rgba(190,160,255,0.35), rgba(80,60,160,0.15) 40%, rgba(40,90,200,0.25));
+  box-shadow: 0 0 0 1px rgba(200,180,255,0.35), 0 0 40px rgba(157,107,255,0.25); }
+.wbody { position: absolute; inset: 0; border-radius: 18px; overflow: hidden; background: #0E0E10;
+  box-shadow: 0 0 0 1px rgba(255,255,255,0.14); }
+.wbody canvas.ov { position: absolute; left: 0; top: 0; pointer-events: none; }
+.wsheen { position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), inset 0 0 0 1px rgba(255,255,255,0.10), inset 0 -30px 60px -40px rgba(157,107,255,0.35); }
+.wsheen::after { content: ""; position: absolute; inset: 0; border-radius: inherit;
+  background: linear-gradient(112deg, transparent 0%, transparent var(--a, -40%), rgba(255,255,255,0.13) calc(var(--a, -40%) + 6%), rgba(255,255,255,0.03) calc(var(--a, -40%) + 12%), transparent calc(var(--a, -40%) + 18%)); }
+
+/* 示意桌面（第 4 镜） */
+.desk { position: absolute; left: 50%; top: 50%; transform-style: preserve-3d; visibility: hidden; }
+.desk .layer { position: absolute; left: 0; top: 0; transform-style: preserve-3d; }
+.desk .paper { position: absolute; inset: 0; background: radial-gradient(60% 70% at 70% 30%, #2a1f4d 0%, #14122a 55%, #0b0c16 100%); }
+.desk .icons { position: absolute; inset: 0; }
+.desk .ic { position: absolute; width: 136px; text-align: center; color: #F2F2F5; font-size: 21px; font-weight: 500; text-shadow: 0 1px 3px rgba(0,0,0,0.8); }
+.desk .ic img { display: block; width: 92px; height: 92px; margin: 8px auto 6px; }
+.desk .ic .sel { position: absolute; inset: 0; border-radius: 10px; background: rgba(157,107,255,0.22); box-shadow: inset 0 0 0 1px rgba(196,168,255,0.7); opacity: 0; }
+.desk .ic span { position: relative; }
+.desk .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 58px; background: rgba(18,18,26,0.78); box-shadow: inset 0 1px 0 rgba(255,255,255,0.10); }
+.desk .bar i { position: absolute; top: 13px; width: 32px; height: 32px; border-radius: 8px; background: rgba(255,255,255,0.12); }
+.desk .bar img { position: absolute; top: 15px; width: 28px; height: 28px; }
+.desk .tag { position: absolute; right: 20px; top: 18px; padding: 6px 14px; border-radius: 999px; font-size: 16px; color: rgba(255,255,255,0.75);
+  background: rgba(0,0,0,0.45); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.18); letter-spacing: 0.1em; }
+.desk .frame { position: absolute; border-radius: 14px; box-shadow: 0 0 0 1px rgba(255,255,255,0.18), 0 30px 80px rgba(0,0,0,0.6); }
+.desk .wp { position: absolute; left: 0; top: 0; overflow: hidden; transform-origin: 0 0; }
+.desk .cur { position: absolute; left: 0; top: 0; width: 28px; height: 36px; }
+
+/* 终端（第 7 镜，原创设计） */
+.termwin { position: absolute; left: 50%; top: 50%; visibility: hidden; transform-style: preserve-3d; }
+.termwin canvas { position: absolute; left: 0; top: 0; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="world"></div>
+  <div id="vignette"></div>
+</div>
+<script src="js/engine.js"></script>
+<script src="js/scenes.js"></script>
+</body>
+</html>

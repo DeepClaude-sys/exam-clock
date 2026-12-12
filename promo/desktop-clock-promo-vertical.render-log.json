@@ -1,0 +1,15 @@
+{
+  "layout": "v",
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "from": 0,
+  "to": 32,
+  "frames": 960,
+  "workers": 2,
+  "renderSeconds": 410.3,
+  "encodeSeconds": 59.1,
+  "crf": 20,
+  "sizeMB": 21.88,
+  "framesDir": "/tmp/promo-frames-v-3052"
+}

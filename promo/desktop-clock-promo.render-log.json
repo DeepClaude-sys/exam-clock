@@ -1,0 +1,15 @@
+{
+  "layout": "h",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "from": 0,
+  "to": 32,
+  "frames": 960,
+  "workers": 2,
+  "renderSeconds": 457.5,
+  "encodeSeconds": 122.7,
+  "crf": 22,
+  "sizeMB": 15.29,
+  "framesDir": "/tmp/promo-frames-h-2742"
+}
