@@ -1,0 +1,262 @@
+[
+ {
+  "file": "src/ExamClock/Web/index.html",
+  "line": 470,
+  "text": "  function computeExam(now, c) {"
+ },
+ {
+  "file": "src/ExamClock/Web/index.html",
+  "line": 471,
+  "text": "    if (!c.examEnabled) return null;"
+ },
+ {
+  "file": "src/ExamClock/Web/index.html",
+  "line": 472,
+  "text": "    const list = (c.exams || [])"
+ },
+ {
+  "file": "src/ExamClock/Web/index.html",
+  "line": 473,
+  "text": "      .filter(e => e && e.date === now.dateKey)"
+ },
+ {
+  "file": "src/ExamClock/Web/index.html",
+  "line": 474,
+  "text": "      .map(e => ({ subject: String(e.subject || \"\").trim(), s: parseHM(e.…"
+ },
+ {
+  "file": "src/ExamClock/Web/index.html",
+  "line": 475,
+  "text": "      .filter(e => e.subject && e.s !== null && e.e !== null && e.e > e.s)"
+ },
+ {
+  "file": "src/ExamClock/Web/index.html",
+  "line": 476,
+  "text": "      .sort((a, b) => a.s - b.s);"
+ },
+ {
+  "file": "src/ExamClock/Web/index.html",
+  "line": 477,
+  "text": "    if (!list.length) return null;"
+ },
+ {
+  "file": "src/ExamClock/Web/index.html",
+  "line": 479,
+  "text": "    const t = now.secOfDay;"
+ },
+ {
+  "file": "src/ExamClock/Web/index.html",
+  "line": 480,
+  "text": "    // 后续场次：开始时间不早于当前显示这一场的结束时间（当前这一场自己不算）"
+ },
+ {
+  "file": "src/ExamClock/Web/index.html",
+  "line": 481,
+  "text": "    const laterOf = (x) => list.filter(y => y.s >= x.e);"
+ },
+ {
+  "file": "src/ExamClock/Web/index.html",
+  "line": 482,
+  "text": "    const running = list.find(x => x.s <= t && t < x.e);"
+ },
+ {
+  "file": "src/ExamClock/Web/index.html",
+  "line": 483,
+  "text": "    if (running) {"
+ },
+ {
+  "file": "src/ExamClock/Web/index.html",
+  "line": 484,
+  "text": "      const remain = running.e - t;"
+ },
+ {
+  "file": "src/ExamClock/Web/index.html",
+  "line": 485,
+  "text": "      const warn = remain <= Math.max(0, c.warnMinutes) * 60;"
+ },
+ {
+  "file": "src/ExamClock/Web/index.html",
+  "line": 486,
+  "text": "      return {"
+ },
+ {
+  "file": "src/ExamClock/Web/index.html",
+  "line": 487,
+  "text": "        state: warn ? \"warning\" : \"running\", exam: running, remain,"
+ },
+ {
+  "file": "src/ExamClock/Web/index.html",
+  "line": 488,
+  "text": "        progress: (t - running.s) / (running.e - running.s), later: later…"
+ },
+ {
+  "file": "src/ExamClock/Web/index.html",
+  "line": 489,
+  "text": "      };"
+ },
+ {
+  "file": "src/ExamClock/Web/index.html",
+  "line": 490,
+  "text": "    }"
+ },
+ {
+  "file": "src/ExamClock/Web/index.html",
+  "line": 491,
+  "text": "    const next = list.find(x => x.s > t) || null;"
+ },
+ {
+  "file": "src/ExamClock/Web/index.html",
+  "line": 492,
+  "text": "    let prev = null;"
+ },
+ {
+  "file": "src/ExamClock/Web/index.html",
+  "line": 493,
+  "text": "    for (const x of list) if (x.e <= t) prev = x;"
+ },
+ {
+  "file": "src/ExamClock/Web/index.html",
+  "line": 495,
+  "text": "    const upcoming = (x) => ({ state: \"upcoming\", exam: x, minutesToStart…"
+ },
+ {
+  "file": "src/ExamClock/Web/index.html",
+  "line": 496,
+  "text": "    if (next && (!prev || next.s - t <= Math.max(0, c.nextLeadMinutes) * …"
+ },
+ {
+  "file": "src/ExamClock/Web/index.html",
+  "line": 497,
+  "text": "    if (prev && (next || t - prev.e < Math.max(0, c.endHoldMinutes) * 60)…"
+ },
+ {
+  "file": "src/ExamClock/Web/index.html",
+  "line": 498,
+  "text": "      return { state: \"ended\", exam: prev, next, later: laterOf(prev) };"
+ },
+ {
+  "file": "src/ExamClock/Web/index.html",
+  "line": 499,
+  "text": "    }"
+ },
+ {
+  "file": "src/ExamClock/Web/index.html",
+  "line": 666,
+  "text": "  function schedule() {"
+ },
+ {
+  "file": "src/ExamClock/Web/index.html",
+  "line": 667,
+  "text": "    clearTimeout(timer);"
+ },
+ {
+  "file": "src/ExamClock/Web/index.html",
+  "line": 668,
+  "text": "    if (!active) return;"
+ },
+ {
+  "file": "src/ExamClock/Web/index.html",
+  "line": 669,
+  "text": "    const ms = Date.now() % 1000;"
+ },
+ {
+  "file": "src/ExamClock/Web/index.html",
+  "line": 670,
+  "text": "    timer = setTimeout(() => { render(); schedule(); }, 1000 - ms + 8);"
+ },
+ {
+  "file": "src/ExamClock/Web/index.html",
+  "line": 671,
+  "text": "  }"
+ },
+ {
+  "file": "src/ExamClock/Models/AppInfo.cs",
+  "line": 10,
+  "text": "public static class AppInfo"
+ },
+ {
+  "file": "src/ExamClock/Models/AppInfo.cs",
+  "line": 11,
+  "text": "{"
+ },
+ {
+  "file": "src/ExamClock/Models/AppInfo.cs",
+  "line": 12,
+  "text": "    /// <summary>软件名</summary>"
+ },
+ {
+  "file": "src/ExamClock/Models/AppInfo.cs",
+  "line": 13,
+  "text": "    public const string Name = \"桌面时钟\";"
+ },
+ {
+  "file": "src/ExamClock/Models/AppInfo.cs",
+  "line": 15,
+  "text": "    /// <summary>一句简介</summary>"
+ },
+ {
+  "file": "src/ExamClock/Models/AppInfo.cs",
+  "line": 16,
+  "text": "    public const string Tagline = \"考试倒计时桌面时钟\";"
+ },
+ {
+  "file": "src/ExamClock/Models/AppInfo.cs",
+  "line": 18,
+  "text": "    /// <summary>作者</summary>"
+ },
+ {
+  "file": "src/ExamClock/Models/AppInfo.cs",
+  "line": 19,
+  "text": "    public const string Author = \"DeepClaude\";"
+ },
+ {
+  "file": "src/ExamClock/Models/AppInfo.cs",
+  "line": 21,
+  "text": "    /// <summary>开发说明（小字）</summary>"
+ },
+ {
+  "file": "src/ExamClock/Models/AppInfo.cs",
+  "line": 22,
+  "text": "    public const string Credit = \"使用 Claude Code 辅助开发\";"
+ },
+ {
+  "file": "src/ExamClock/Web/index.html",
+  "line": 617,
+  "text": "      const barCls = { upcoming: \"pre\", running: \"run\", warning: \"warn\", …"
+ },
+ {
+  "file": "src/ExamClock/Web/index.html",
+  "line": 618,
+  "text": "      setClass($(\"bar\"), barCls);"
+ },
+ {
+  "file": "src/ExamClock/Web/index.html",
+  "line": 619,
+  "text": "      setText(\"bar-s\", fmtHM(info.exam.s));"
+ },
+ {
+  "file": "src/ExamClock/Web/index.html",
+  "line": 620,
+  "text": "      setText(\"bar-e\", fmtHM(info.exam.e));"
+ },
+ {
+  "file": "src/ExamClock/Web/index.html",
+  "line": 621,
+  "text": "      const pv = info.state === \"upcoming\" ? 0 : info.state === \"ended\" ?…"
+ },
+ {
+  "file": "src/ExamClock/Web/index.html",
+  "line": 622,
+  "text": "      const p = pv.toFixed(4);"
+ },
+ {
+  "file": "src/ExamClock/Web/index.html",
+  "line": 623,
+  "text": "      if (textCache.get(\"bar\") !== p) { textCache.set(\"bar\", p); $(\"bar\")…"
+ },
+ {
+  "file": "src/ExamClock/Web/index.html",
+  "line": 624,
+  "text": "      // 底部小字：开启“显示后续场次”时列出今天剩下的；关闭时只在“考试结束”状态提示下一场"
+ }
+]

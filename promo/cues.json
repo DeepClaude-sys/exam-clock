@@ -1,0 +1,303 @@
+[
+ {
+  "t": 0.25,
+  "name": "comet_fly",
+  "dur": 1.4
+ },
+ {
+  "t": 1.65,
+  "name": "ring_form"
+ },
+ {
+  "t": 3.8667,
+  "name": "text_absorb",
+  "dur": 0.75
+ },
+ {
+  "t": 4.6667,
+  "name": "ring_burst"
+ },
+ {
+  "t": 4.7467,
+  "name": "window_in",
+  "dur": 1.2
+ },
+ {
+  "t": 5.6667,
+  "name": "tick",
+  "where": "主角时钟"
+ },
+ {
+  "t": 6,
+  "name": "glass_ding"
+ },
+ {
+  "t": 6.6667,
+  "name": "tick",
+  "where": "主角时钟"
+ },
+ {
+  "t": 7.6667,
+  "name": "tick",
+  "where": "主角时钟"
+ },
+ {
+  "t": 7.6667,
+  "name": "exam_start",
+  "note": "画面里 09:00:00，开考：嗒声下垫一个轻的低音"
+ },
+ {
+  "t": 8.6667,
+  "name": "tick",
+  "where": "主角时钟"
+ },
+ {
+  "t": 9.6667,
+  "name": "tick",
+  "where": "主角时钟"
+ },
+ {
+  "t": 10.6667,
+  "name": "progress_run",
+  "dur": 4.666665999999999
+ },
+ {
+  "t": 13.8667,
+  "name": "amber_enter"
+ },
+ {
+  "t": 14,
+  "name": "amber_pulse"
+ },
+ {
+  "t": 14.6667,
+  "name": "amber_pulse"
+ },
+ {
+  "t": 15.3333,
+  "name": "amber_pulse"
+ },
+ {
+  "t": 16,
+  "name": "amber_pulse"
+ },
+ {
+  "t": 16.3333,
+  "name": "exam_end_chord"
+ },
+ {
+  "t": 18,
+  "name": "fly_slide",
+  "dur": 0.8999999999999986
+ },
+ {
+  "t": 18.9,
+  "name": "settle"
+ },
+ {
+  "t": 19.9,
+  "name": "tick",
+  "where": "壁纸时钟"
+ },
+ {
+  "t": 20.9,
+  "name": "tick",
+  "where": "壁纸时钟"
+ },
+ {
+  "t": 21.9,
+  "name": "tick",
+  "where": "壁纸时钟"
+ },
+ {
+  "t": 22.9,
+  "name": "tick",
+  "where": "壁纸时钟"
+ },
+ {
+  "t": 23.9,
+  "name": "tick",
+  "where": "壁纸时钟"
+ },
+ {
+  "t": 24,
+  "name": "settings_in",
+  "dur": 1
+ },
+ {
+  "t": 25,
+  "name": "tab"
+ },
+ {
+  "t": 26,
+  "name": "click"
+ },
+ {
+  "t": 26.005,
+  "name": "saved"
+ },
+ {
+  "t": 26.6667,
+  "name": "tab"
+ },
+ {
+  "t": 27.3333,
+  "name": "click"
+ },
+ {
+  "t": 27.6883,
+  "name": "saved"
+ },
+ {
+  "t": 28,
+  "name": "tab"
+ },
+ {
+  "t": 29.3333,
+  "name": "tab"
+ },
+ {
+  "t": 30,
+  "name": "click"
+ },
+ {
+  "t": 30.005,
+  "name": "saved"
+ },
+ {
+  "t": 31.3333,
+  "name": "zoom_in"
+ },
+ {
+  "t": 31.9,
+  "name": "click"
+ },
+ {
+  "t": 32.4,
+  "name": "key"
+ },
+ {
+  "t": 32.6333,
+  "name": "key"
+ },
+ {
+  "t": 32.9333,
+  "name": "key"
+ },
+ {
+  "t": 32.9383,
+  "name": "saved"
+ },
+ {
+  "t": 33.6,
+  "name": "click"
+ },
+ {
+  "t": 33.62,
+  "name": "shatter"
+ },
+ {
+  "t": 34.6667,
+  "name": "click"
+ },
+ {
+  "t": 34.6967,
+  "name": "rewind",
+  "dur": 0.4000000000000057
+ },
+ {
+  "t": 35.0667,
+  "name": "restore_click"
+ },
+ {
+  "t": 36,
+  "name": "term_open"
+ },
+ {
+  "t": 36.4,
+  "name": "key"
+ },
+ {
+  "t": 36.48,
+  "name": "key"
+ },
+ {
+  "t": 36.56,
+  "name": "key"
+ },
+ {
+  "t": 36.64,
+  "name": "key"
+ },
+ {
+  "t": 36.72,
+  "name": "key"
+ },
+ {
+  "t": 36.8,
+  "name": "key"
+ },
+ {
+  "t": 36.88,
+  "name": "key"
+ },
+ {
+  "t": 36.96,
+  "name": "key"
+ },
+ {
+  "t": 37.04,
+  "name": "key"
+ },
+ {
+  "t": 37.12,
+  "name": "key"
+ },
+ {
+  "t": 37.32,
+  "name": "key"
+ },
+ {
+  "t": 38.2,
+  "name": "code_scroll",
+  "dur": 1.1333330000000004
+ },
+ {
+  "t": 39.4667,
+  "name": "ding_build"
+ },
+ {
+  "t": 39.9333,
+  "name": "ding_test"
+ },
+ {
+  "t": 40.2667,
+  "name": "assemble",
+  "dur": 0.533332999999999
+ },
+ {
+  "t": 40.8,
+  "name": "materialize"
+ },
+ {
+  "t": 41.6667,
+  "name": "pop1"
+ },
+ {
+  "t": 42.3333,
+  "name": "pop2"
+ },
+ {
+  "t": 43,
+  "name": "pop3"
+ },
+ {
+  "t": 45.3333,
+  "name": "suck_in",
+  "dur": 1
+ },
+ {
+  "t": 46.3333,
+  "name": "icon_form"
+ }
+]

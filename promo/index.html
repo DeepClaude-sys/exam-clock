@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>桌面时钟 · 宣传动效</title>
+<!--
+  宣传片动画页面。整片由 lib/timeline.js 的统一时间轴驱动：promo.seek(t) 之后画面完全确定。
+  主角是软件的真实界面：/app/index.html 和 /app/settings.html 由 tools/serve.js 直接从 src/ExamClock/Web 读出，
+  只在 <head> 注入虚拟时钟（lib/vt-shim.js）和假主程序（lib/host-shim.js），页面源码不改。
+  预览：node promo/tools/serve.js 8765，然后浏览器打开 http://127.0.0.1:8765/?play=1（竖屏加 &w=1080&h=1920）
+-->
+<style>
+:root {
+  --purple: #9D6BFF; --purple-rgb: 157,107,255;
+  --ink: #0E0E10; --cream: #F5EFE6; --amber: #E3A64B;
+  --cn: "Noto Sans CJK SC", "Noto Sans SC", "Source Han Sans SC", sans-serif;
+  --mono: "JetBrains Mono", "Noto Sans Mono CJK SC", monospace;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: var(--W); height: var(--H); overflow: hidden; background: var(--ink); }
+body { position: relative; font-family: var(--cn); color: var(--cream); -webkit-font-smoothing: antialiased; }
+canvas { position: absolute; left: 0; top: 0; }
+#bg { z-index: 0; } #fx { z-index: 30; pointer-events: none; }
+#stage { position: absolute; inset: 0; z-index: 10; perspective: 1700px; perspective-origin: 50% 46%; overflow: hidden; }
+.obj { position: absolute; left: 50%; top: 50%; transform-origin: 50% 50%; will-change: transform; visibility: hidden; }
+
+/* 主角窗口：真实时钟页面 + 玻璃边框 + 悬浮阴影 */
+#hero { border-radius: 14px; }
+#hero iframe, #wallwrap iframe, #setwin iframe { display: block; border: 0; background: var(--ink); }
+#hero iframe { border-radius: 12px; }
+#hero .rim { position: absolute; inset: -11px; border-radius: 24px; padding: 11px; pointer-events: none;
+  background: linear-gradient(135deg, rgba(255,255,255,0.30), rgba(255,255,255,0.06) 40%, rgba(var(--purple-rgb),0.22) 75%, rgba(255,255,255,0.18));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  backdrop-filter: blur(10px) saturate(180%); }
+#hero .rim2 { position: absolute; inset: -11px; border-radius: 24px; pointer-events: none; border: 1px solid rgba(255,255,255,0.32);
+  box-shadow: inset 0 0 0 10px rgba(255,255,255,0.02), 0 50px 110px rgba(0,0,0,0.65), 0 0 90px rgba(var(--purple-rgb),0.22); }
+#hero .rim3 { position: absolute; inset: 0; border-radius: 12px; pointer-events: none; border: 1px solid rgba(255,255,255,0.10); }
+.sheen { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; mix-blend-mode: screen;
+  background: linear-gradient(115deg, transparent 0 40%, rgba(255,255,255,0.10) 47%, rgba(255,255,255,0.02) 52%, transparent 60%);
+  background-size: 300% 100%; }
+#hero .scan { position: absolute; left: -12px; right: -12px; height: 3px; top: 0; pointer-events: none; visibility: hidden;
+  background: linear-gradient(90deg, transparent, #fff 20%, #fff 80%, transparent); box-shadow: 0 0 22px 6px rgba(var(--purple-rgb),0.9); }
+
+/* 示意桌面（第 4 镜） */
+#desk { overflow: hidden; border-radius: 0; background: #08080a; }
+#wallwrap { position: absolute; left: 0; top: 0; }
+#icons { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.dicon { position: absolute; width: 104px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.dicon .g { width: 64px; height: 56px; border-radius: 10px; position: relative; box-shadow: 0 6px 16px rgba(0,0,0,0.45); }
+.dicon span { font-size: 15px; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,0.9); white-space: nowrap; }
+#taskbar { position: absolute; left: 0; right: 0; bottom: 0; height: 56px; background: rgba(22,22,28,0.78); backdrop-filter: blur(18px) saturate(140%);
+  border-top: 1px solid rgba(255,255,255,0.08); display: flex; align-items: center; padding: 0 18px; gap: 10px; }
+#taskbar .app { width: 38px; height: 38px; border-radius: 9px; background: rgba(255,255,255,0.10); }
+#taskbar .tray { margin-left: auto; display: flex; align-items: center; gap: 14px; font-size: 14px; color: #e8e8ee; text-align: right; line-height: 1.25; }
+#taskbar .tray .ti { width: 22px; height: 22px; }
+.mock-tag { position: absolute; z-index: 40; font-size: 18px; letter-spacing: 2px; color: rgba(245,239,230,0.75); padding: 6px 14px;
+  border: 1px solid rgba(245,239,230,0.35); border-radius: 999px; background: rgba(14,14,16,0.55); visibility: hidden; }
+
+/* 设置窗口：真实 settings.html，760×520 */
+#setwin { border-radius: 10px; }
+#setwin iframe { border-radius: 10px; background: transparent; }
+#setwin .rim2 { position: absolute; inset: 0; border-radius: 10px; pointer-events: none; border: 1px solid rgba(255,255,255,0.18);
+  box-shadow: 0 40px 100px rgba(0,0,0,0.7), 0 0 70px rgba(var(--purple-rgb),0.25); }
+
+/* 终端（原创设计，第 7 镜） */
+#term { border-radius: 16px; background: rgba(13,13,16,0.96); border: 1px solid rgba(255,255,255,0.12); overflow: hidden;
+  box-shadow: 0 50px 120px rgba(0,0,0,0.7), 0 0 80px rgba(var(--purple-rgb),0.25); font-family: var(--mono); }
+#term .bar { height: 44px; display: flex; align-items: center; gap: 9px; padding: 0 18px; border-bottom: 1px solid rgba(255,255,255,0.07);
+  background: rgba(255,255,255,0.03); }
+#term .dot { width: 12px; height: 12px; border-radius: 50%; background: #3a3a44; }
+#term .dot.on { background: var(--purple); box-shadow: 0 0 10px rgba(var(--purple-rgb),0.8); }
+#term .ttl { margin-left: 12px; font-size: 15px; color: #8d8d99; }
+#term .body { position: absolute; left: 0; right: 0; top: 44px; bottom: 0; padding: 22px 30px; font-size: 24px; line-height: 1.6; color: #e6e6ec; }
+#term .ln { white-space: pre; height: 1.6em; overflow: hidden; }
+#term .cn { font-family: var(--cn); }
+#term .p { color: var(--purple); font-weight: 700; }
+#term .dim { color: #8d8d99; }
+#term .ok { color: #7EE2A8; }
+#term .caret { display: inline-block; width: 0.55em; height: 1.1em; vertical-align: -0.18em; background: var(--cream); margin-left: 2px; }
+#code { position: absolute; left: 30px; right: 30px; overflow: hidden; font-size: 19px; line-height: 1.55; }
+#code .cl { white-space: pre; height: 1.55em; color: #cfd0d8; }
+#code .no { display: inline-block; width: 3.2em; color: #555562; text-align: right; margin-right: 1.2em; }
+.k { color: #C4A8FF; } .s { color: #E9C07A; } .n { color: #8FD3FF; } .c { color: #6b6b78; } .f { color: #F5EFE6; }
+
+/* 文字层 */
+#texts { position: absolute; inset: 0; z-index: 40; pointer-events: none; }
+.txt { position: absolute; left: 0; top: 0; white-space: nowrap; visibility: hidden; transform-origin: 50% 50%; }
+.txt .ch { display: inline-block; will-change: transform, opacity; }
+.big { font-weight: 700; letter-spacing: 0.04em; color: var(--cream);
+  text-shadow: 0 0 28px rgba(var(--purple-rgb),0.55), 0 2px 0 rgba(0,0,0,0.25); }
+.cap { font-weight: 400; letter-spacing: 0.06em; color: var(--cream); text-shadow: 0 2px 12px rgba(0,0,0,0.9), 0 0 24px rgba(0,0,0,0.7); }
+.cap b { color: #C9B3FF; font-weight: 700; }
+.cap .sep { color: var(--purple); margin: 0 0.5em; }
+.outline { font-weight: 700; color: transparent; -webkit-text-stroke: 2px rgba(var(--purple-rgb),0.30); letter-spacing: 0.08em; }
+.pill { display: inline-flex; align-items: center; gap: 0.55em; padding: 0.42em 1.05em 0.42em 0.8em; border-radius: 999px; font-weight: 700;
+  background: linear-gradient(180deg, rgba(255,255,255,0.13), rgba(255,255,255,0.04)); border: 1.5px solid rgba(255,255,255,0.28);
+  box-shadow: 0 18px 40px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.25), 0 0 40px rgba(var(--purple-rgb),0.25);
+  backdrop-filter: blur(12px) saturate(160%); color: var(--cream); }
+.pill svg { width: 1.05em; height: 1.05em; stroke: #C9B3FF; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.chip { font-size: 26px; padding: 8px 18px; border-radius: 999px; background: rgba(14,14,16,0.6); border: 1px solid rgba(255,255,255,0.22);
+  letter-spacing: 0.08em; color: var(--cream); font-weight: 700; }
+.chip i { font-style: normal; color: var(--purple); margin-right: 8px; }
+#cursor { position: absolute; left: 0; top: 0; z-index: 60; width: 34px; height: 44px; visibility: hidden; transform-origin: 3px 3px; }
+#endcard { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 45; visibility: hidden; }
+#endcard .ln { position: absolute; left: 0; width: 100%; text-align: center; }
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<div id="stage">
+  <div id="desk" class="obj">
+    <div id="wallwrap"><iframe id="wall" name="wall" scrolling="no"></iframe></div>
+    <div id="icons"></div>
+    <div id="taskbar"></div>
+  </div>
+  <div id="hero" class="obj">
+    <iframe id="clock" name="hero" scrolling="no"></iframe>
+    <div class="sheen"></div><div class="rim"></div><div class="rim2"></div><div class="rim3"></div><div class="scan"></div>
+    <div class="mk" id="mk-hero" style="position:absolute;width:2px;height:2px"></div>
+  </div>
+  <div id="setwin" class="obj">
+    <iframe id="settings" name="settings" scrolling="no" width="760" height="520"></iframe>
+    <div class="rim2"></div>
+    <div class="mk" id="mk-set" style="position:absolute;width:2px;height:2px"></div>
+    <div class="mk" id="mk-set2" style="position:absolute;width:2px;height:2px"></div>
+  </div>
+  <div id="term" class="obj"><div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="ttl">~/exam-clock — 终端</span></div><div class="body" id="tbody"></div></div>
+</div>
+<canvas id="fx"></canvas>
+<div id="texts"></div>
+<div id="endcard"></div>
+<div class="mock-tag" id="mocktag">示意画面</div>
+<svg id="cursor" viewBox="0 0 34 44"><path d="M3 3 L3 34 L11 27 L16.5 39.5 L22 37 L16.6 25 L27 25 Z" fill="#F5EFE6" stroke="#0E0E10" stroke-width="2.2" stroke-linejoin="round"/></svg>
+<script src="lib/timeline.js"></script>
+<script src="lib/promo.js"></script>
+</body>
+</html>
