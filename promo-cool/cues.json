@@ -1,0 +1,766 @@
+{
+  "bpm": 120,
+  "fps": 30,
+  "duration": 32,
+  "firstBeat": 0,
+  "events": [
+    {
+      "name": "shot1_start",
+      "t": 0,
+      "beat": 1,
+      "bar": 1,
+      "beatInBar": 1,
+      "kind": "shot",
+      "label": "开场"
+    },
+    {
+      "name": "text_kaoshi",
+      "t": 0,
+      "beat": 1,
+      "bar": 1,
+      "beatInBar": 1,
+      "kind": "text",
+      "text": "考试",
+      "anim": "pop",
+      "sfx": "pop"
+    },
+    {
+      "name": "text_haisheng",
+      "t": 1,
+      "beat": 3,
+      "bar": 1,
+      "beatInBar": 3,
+      "kind": "text",
+      "text": "还剩",
+      "anim": "wipe",
+      "sfx": "swish"
+    },
+    {
+      "name": "text_duojiu_1",
+      "t": 2,
+      "beat": 5,
+      "bar": 2,
+      "beatInBar": 1,
+      "kind": "text",
+      "text": "多",
+      "anim": "jump",
+      "sfx": "pop"
+    },
+    {
+      "name": "text_duojiu_2",
+      "t": 2.5,
+      "beat": 6,
+      "bar": 2,
+      "beatInBar": 2,
+      "kind": "text",
+      "text": "久",
+      "anim": "jump",
+      "sfx": "pop"
+    },
+    {
+      "name": "purple_block",
+      "t": 3,
+      "beat": 7,
+      "bar": 2,
+      "beatInBar": 3,
+      "kind": "color",
+      "sfx": "hit_big"
+    },
+    {
+      "name": "text_duojiu_q_1",
+      "t": 3,
+      "beat": 7,
+      "bar": 2,
+      "beatInBar": 3,
+      "kind": "text",
+      "text": "多久",
+      "anim": "pop",
+      "sfx": null
+    },
+    {
+      "name": "flash_white",
+      "t": 3.5,
+      "beat": 8,
+      "bar": 2,
+      "beatInBar": 4,
+      "kind": "flash",
+      "sfx": "flash"
+    },
+    {
+      "name": "shot2_start",
+      "t": 4,
+      "beat": 9,
+      "bar": 3,
+      "beatInBar": 1,
+      "kind": "shot",
+      "label": "登场"
+    },
+    {
+      "name": "slam_start",
+      "t": 4,
+      "beat": 9,
+      "bar": 3,
+      "beatInBar": 1,
+      "kind": "cut",
+      "label": "时钟甩进画面（开始）",
+      "sfx": "whoosh_in"
+    },
+    {
+      "name": "slam_impact",
+      "t": 4.5,
+      "beat": 10,
+      "bar": 3,
+      "beatInBar": 2,
+      "kind": "impact",
+      "sfx": "impact"
+    },
+    {
+      "name": "cut_side",
+      "t": 5,
+      "beat": 11,
+      "bar": 3,
+      "beatInBar": 3,
+      "kind": "cut",
+      "label": "侧面",
+      "sfx": "hit"
+    },
+    {
+      "name": "cut_digits",
+      "t": 5.5,
+      "beat": 12,
+      "bar": 3,
+      "beatInBar": 4,
+      "kind": "cut",
+      "label": "数字特写",
+      "sfx": "hit"
+    },
+    {
+      "name": "cut_line",
+      "t": 6,
+      "beat": 13,
+      "bar": 4,
+      "beatInBar": 1,
+      "kind": "cut",
+      "label": "进度线特写",
+      "sfx": "hit"
+    },
+    {
+      "name": "cut_front",
+      "t": 6.5,
+      "beat": 14,
+      "bar": 4,
+      "beatInBar": 2,
+      "kind": "cut",
+      "label": "正面",
+      "sfx": "hit"
+    },
+    {
+      "name": "text_yiyan_1",
+      "t": 6.5,
+      "beat": 14,
+      "bar": 4,
+      "beatInBar": 2,
+      "kind": "text",
+      "text": "一眼，",
+      "anim": "pop",
+      "sfx": "pop"
+    },
+    {
+      "name": "text_yiyan_2",
+      "t": 7,
+      "beat": 15,
+      "bar": 4,
+      "beatInBar": 3,
+      "kind": "text",
+      "text": "就知道。",
+      "anim": "pop",
+      "sfx": "pop"
+    },
+    {
+      "name": "push_in",
+      "t": 7.5,
+      "beat": 16,
+      "bar": 4,
+      "beatInBar": 4,
+      "kind": "camera",
+      "sfx": "riser"
+    },
+    {
+      "name": "cut_wide",
+      "t": 8,
+      "beat": 17,
+      "bar": 5,
+      "beatInBar": 1,
+      "kind": "cut",
+      "label": "时间飞驰：全景",
+      "sfx": null
+    },
+    {
+      "name": "flash_cut",
+      "t": 8,
+      "beat": 17,
+      "bar": 5,
+      "beatInBar": 1,
+      "kind": "flash",
+      "sfx": null
+    },
+    {
+      "name": "shot3_start",
+      "t": 8,
+      "beat": 17,
+      "bar": 5,
+      "beatInBar": 1,
+      "kind": "shot",
+      "label": "时间飞驰"
+    },
+    {
+      "name": "text_2h_1",
+      "t": 8,
+      "beat": 17,
+      "bar": 5,
+      "beatInBar": 1,
+      "kind": "text",
+      "text": "2",
+      "anim": "slam",
+      "sfx": "slam"
+    },
+    {
+      "name": "cut_hhmm",
+      "t": 9,
+      "beat": 19,
+      "bar": 5,
+      "beatInBar": 3,
+      "kind": "cut",
+      "label": "分钟特写",
+      "sfx": "hit"
+    },
+    {
+      "name": "comet_rush",
+      "t": 10,
+      "beat": 21,
+      "bar": 6,
+      "beatInBar": 1,
+      "kind": "sfx",
+      "sfx": "rush",
+      "end": 14
+    },
+    {
+      "name": "cut_follow1",
+      "t": 10,
+      "beat": 21,
+      "bar": 6,
+      "beatInBar": 1,
+      "kind": "cut",
+      "label": "跟随彗星头部",
+      "sfx": "hit"
+    },
+    {
+      "name": "text_line",
+      "t": 10,
+      "beat": 21,
+      "bar": 6,
+      "beatInBar": 1,
+      "kind": "text",
+      "text": "一条线",
+      "anim": "wipe",
+      "sfx": "swish"
+    },
+    {
+      "name": "cut_follow2",
+      "t": 11,
+      "beat": 23,
+      "bar": 6,
+      "beatInBar": 3,
+      "kind": "cut",
+      "label": "跟随（更近）",
+      "sfx": "hit"
+    },
+    {
+      "name": "cut_follow3",
+      "t": 12,
+      "beat": 25,
+      "bar": 7,
+      "beatInBar": 1,
+      "kind": "cut",
+      "label": "跟随（斜角）",
+      "sfx": "hit"
+    },
+    {
+      "name": "text_see_1",
+      "t": 12,
+      "beat": 25,
+      "bar": 7,
+      "beatInBar": 1,
+      "kind": "text",
+      "text": "看",
+      "anim": "jump",
+      "sfx": "pop"
+    },
+    {
+      "name": "cut_follow4",
+      "t": 12.5,
+      "beat": 26,
+      "bar": 7,
+      "beatInBar": 2,
+      "kind": "cut",
+      "label": "跟随（极近）",
+      "sfx": "hit"
+    },
+    {
+      "name": "text_see_2",
+      "t": 12.5,
+      "beat": 26,
+      "bar": 7,
+      "beatInBar": 2,
+      "kind": "text",
+      "text": "得",
+      "anim": "jump",
+      "sfx": "pop"
+    },
+    {
+      "name": "cut_follow5",
+      "t": 13,
+      "beat": 27,
+      "bar": 7,
+      "beatInBar": 3,
+      "kind": "cut",
+      "label": "跟随（带数字）",
+      "sfx": "hit"
+    },
+    {
+      "name": "text_see_3",
+      "t": 13,
+      "beat": 27,
+      "bar": 7,
+      "beatInBar": 3,
+      "kind": "text",
+      "text": "见",
+      "anim": "jump",
+      "sfx": "pop"
+    },
+    {
+      "name": "cut_comet",
+      "t": 13.5,
+      "beat": 28,
+      "bar": 7,
+      "beatInBar": 4,
+      "kind": "cut",
+      "label": "进度线特写",
+      "sfx": "hit"
+    },
+    {
+      "name": "amber",
+      "t": 14,
+      "beat": 29,
+      "bar": 8,
+      "beatInBar": 1,
+      "kind": "color",
+      "label": "进度线变琥珀色",
+      "sfx": "boom"
+    },
+    {
+      "name": "shot4_start",
+      "t": 14,
+      "beat": 29,
+      "bar": 8,
+      "beatInBar": 1,
+      "kind": "shot",
+      "label": "最后几分钟"
+    },
+    {
+      "name": "pulse_1",
+      "t": 14.5,
+      "beat": 30,
+      "bar": 8,
+      "beatInBar": 2,
+      "kind": "pulse",
+      "sfx": "pulse"
+    },
+    {
+      "name": "text_last_1",
+      "t": 14.5,
+      "beat": 30,
+      "bar": 8,
+      "beatInBar": 2,
+      "kind": "text",
+      "text": "最后",
+      "anim": "pop",
+      "sfx": "pop"
+    },
+    {
+      "name": "pulse_2",
+      "t": 15,
+      "beat": 31,
+      "bar": 8,
+      "beatInBar": 3,
+      "kind": "pulse",
+      "sfx": "pulse"
+    },
+    {
+      "name": "text_last_2",
+      "t": 15,
+      "beat": 31,
+      "bar": 8,
+      "beatInBar": 3,
+      "kind": "text",
+      "text": "15 分钟",
+      "anim": "slam",
+      "sfx": "slam"
+    },
+    {
+      "name": "pulse_3",
+      "t": 15.5,
+      "beat": 32,
+      "bar": 8,
+      "beatInBar": 4,
+      "kind": "pulse",
+      "sfx": "pulse"
+    },
+    {
+      "name": "pulse_4",
+      "t": 16,
+      "beat": 33,
+      "bar": 9,
+      "beatInBar": 1,
+      "kind": "pulse",
+      "sfx": "pulse"
+    },
+    {
+      "name": "text_remind",
+      "t": 16,
+      "beat": 33,
+      "bar": 9,
+      "beatInBar": 1,
+      "kind": "text",
+      "text": "它会提醒你",
+      "anim": "wipe",
+      "sfx": "swish"
+    },
+    {
+      "name": "pulse_5",
+      "t": 16.5,
+      "beat": 34,
+      "bar": 9,
+      "beatInBar": 2,
+      "kind": "pulse",
+      "sfx": "pulse"
+    },
+    {
+      "name": "pulse_6",
+      "t": 17,
+      "beat": 35,
+      "bar": 9,
+      "beatInBar": 3,
+      "kind": "pulse",
+      "sfx": "pulse"
+    },
+    {
+      "name": "zoom_through",
+      "t": 17.5,
+      "beat": 36,
+      "bar": 9,
+      "beatInBar": 4,
+      "kind": "camera",
+      "sfx": "riser"
+    },
+    {
+      "name": "cut_pullback",
+      "t": 18,
+      "beat": 37,
+      "bar": 10,
+      "beatInBar": 1,
+      "kind": "cut",
+      "label": "急速拉远",
+      "sfx": "whoosh_out"
+    },
+    {
+      "name": "flash_through",
+      "t": 18,
+      "beat": 37,
+      "bar": 10,
+      "beatInBar": 1,
+      "kind": "flash",
+      "sfx": null
+    },
+    {
+      "name": "shot5_start",
+      "t": 18,
+      "beat": 37,
+      "bar": 10,
+      "beatInBar": 1,
+      "kind": "shot",
+      "label": "动态壁纸"
+    },
+    {
+      "name": "icons_land",
+      "t": 19,
+      "beat": 39,
+      "bar": 10,
+      "beatInBar": 3,
+      "kind": "impact",
+      "sfx": "land"
+    },
+    {
+      "name": "paper_2",
+      "t": 19.5,
+      "beat": 40,
+      "bar": 10,
+      "beatInBar": 4,
+      "kind": "cut",
+      "label": "换背景",
+      "sfx": "tick"
+    },
+    {
+      "name": "paper_3",
+      "t": 20,
+      "beat": 41,
+      "bar": 11,
+      "beatInBar": 1,
+      "kind": "cut",
+      "label": "换背景",
+      "sfx": "tick"
+    },
+    {
+      "name": "text_desk",
+      "t": 20,
+      "beat": 41,
+      "bar": 11,
+      "beatInBar": 1,
+      "kind": "text",
+      "text": "它就是你的桌面",
+      "anim": "wipe",
+      "sfx": "swish"
+    },
+    {
+      "name": "paper_4",
+      "t": 20.5,
+      "beat": 42,
+      "bar": 11,
+      "beatInBar": 2,
+      "kind": "cut",
+      "label": "换背景",
+      "sfx": "tick"
+    },
+    {
+      "name": "paper_5",
+      "t": 21,
+      "beat": 43,
+      "bar": 11,
+      "beatInBar": 3,
+      "kind": "cut",
+      "label": "换背景",
+      "sfx": "tick"
+    },
+    {
+      "name": "paper_6",
+      "t": 21.5,
+      "beat": 44,
+      "bar": 11,
+      "beatInBar": 4,
+      "kind": "cut",
+      "label": "换背景",
+      "sfx": "tick"
+    },
+    {
+      "name": "paper_7",
+      "t": 22,
+      "beat": 45,
+      "bar": 12,
+      "beatInBar": 1,
+      "kind": "cut",
+      "label": "换背景",
+      "sfx": "tick"
+    },
+    {
+      "name": "paper_8",
+      "t": 22.5,
+      "beat": 46,
+      "bar": 12,
+      "beatInBar": 2,
+      "kind": "cut",
+      "label": "换背景",
+      "sfx": "tick"
+    },
+    {
+      "name": "set_fly_in",
+      "t": 23,
+      "beat": 47,
+      "bar": 12,
+      "beatInBar": 3,
+      "kind": "camera",
+      "sfx": null
+    },
+    {
+      "name": "shot6_start",
+      "t": 23,
+      "beat": 47,
+      "bar": 12,
+      "beatInBar": 3,
+      "kind": "shot",
+      "label": "玻璃"
+    },
+    {
+      "name": "wipe_glass",
+      "t": 23,
+      "beat": 47,
+      "bar": 12,
+      "beatInBar": 3,
+      "kind": "cut",
+      "label": "紫色擦除 → 玻璃",
+      "sfx": "wipe"
+    },
+    {
+      "name": "set_land",
+      "t": 23.5,
+      "beat": 48,
+      "bar": 12,
+      "beatInBar": 4,
+      "kind": "impact",
+      "sfx": "impact_soft"
+    },
+    {
+      "name": "iso_turn",
+      "t": 24,
+      "beat": 49,
+      "bar": 13,
+      "beatInBar": 1,
+      "kind": "camera",
+      "sfx": "click"
+    },
+    {
+      "name": "layer_apart_1",
+      "t": 24.5,
+      "beat": 50,
+      "bar": 13,
+      "beatInBar": 2,
+      "kind": "click",
+      "sfx": "click"
+    },
+    {
+      "name": "layer_apart_2",
+      "t": 25,
+      "beat": 51,
+      "bar": 13,
+      "beatInBar": 3,
+      "kind": "click",
+      "sfx": "click"
+    },
+    {
+      "name": "layer_apart_3",
+      "t": 25.5,
+      "beat": 52,
+      "bar": 13,
+      "beatInBar": 4,
+      "kind": "click",
+      "sfx": "click"
+    },
+    {
+      "name": "text_glass_1",
+      "t": 26,
+      "beat": 53,
+      "bar": 14,
+      "beatInBar": 1,
+      "kind": "text",
+      "text": "玻璃",
+      "anim": "pop",
+      "sfx": "pop"
+    },
+    {
+      "name": "layers_merge",
+      "t": 26.5,
+      "beat": 54,
+      "bar": 14,
+      "beatInBar": 2,
+      "kind": "camera",
+      "sfx": "riser_short"
+    },
+    {
+      "name": "glass_sweep",
+      "t": 27,
+      "beat": 55,
+      "bar": 14,
+      "beatInBar": 3,
+      "kind": "light",
+      "sfx": "shimmer",
+      "end": 27.6
+    },
+    {
+      "name": "layers_closed",
+      "t": 27,
+      "beat": 55,
+      "bar": 14,
+      "beatInBar": 3,
+      "kind": "click",
+      "sfx": "clunk"
+    },
+    {
+      "name": "shot7_start",
+      "t": 28,
+      "beat": 57,
+      "bar": 15,
+      "beatInBar": 1,
+      "kind": "shot",
+      "label": "收尾"
+    },
+    {
+      "name": "wipe_end",
+      "t": 28,
+      "beat": 57,
+      "bar": 15,
+      "beatInBar": 1,
+      "kind": "cut",
+      "label": "紫色擦除 → 片尾",
+      "sfx": "wipe"
+    },
+    {
+      "name": "end_tone",
+      "t": 28.5,
+      "beat": 58,
+      "bar": 15,
+      "beatInBar": 2,
+      "kind": "sfx",
+      "sfx": "end_tone"
+    },
+    {
+      "name": "text_title",
+      "t": 28.5,
+      "beat": 58,
+      "bar": 15,
+      "beatInBar": 2,
+      "kind": "text",
+      "text": "桌面时钟",
+      "anim": "pop",
+      "sfx": "pop"
+    },
+    {
+      "name": "text_sub",
+      "t": 29.5,
+      "beat": 60,
+      "bar": 15,
+      "beatInBar": 4,
+      "kind": "text",
+      "text": "免费 · 源码公开 · 不联网",
+      "anim": "wipe",
+      "sfx": "swish"
+    },
+    {
+      "name": "text_credit",
+      "t": 30,
+      "beat": 61,
+      "bar": 16,
+      "beatInBar": 1,
+      "kind": "text",
+      "text": "由 Claude Code 及 DeepClaude 制作",
+      "anim": "fade",
+      "sfx": null
+    },
+    {
+      "name": "end",
+      "t": 32,
+      "beat": 65,
+      "bar": 17,
+      "beatInBar": 1,
+      "kind": "end"
+    }
+  ]
+}

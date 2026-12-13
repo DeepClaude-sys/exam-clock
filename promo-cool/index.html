@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>桌面时钟 · 宣传片（卡点版）</title>
+<!--
+  “桌面时钟”宣传片（卡点、动感版）。120 BPM，每拍 0.5 秒，16 小节 = 32 秒。
+  - 统一时间轴：window.promo.renderAt(t) 给定秒数 t，画面完全确定（不用 CSS 动画、不读真实时间）。
+  - 主角是软件真实界面：直接读取 src/ExamClock/Web/index.html 和 settings.html（不改它们），
+    注入“假时钟”（覆盖 Date / 定时器 / requestAnimationFrame），让真实页面在任意时刻渲染。
+  - 竖屏：?layout=vertical（重新排版，不是裁切）
+  - 事件清单：window.promo.cues()（渲染脚本写成 cues.json，音效按它对齐）
+  需要用 HTTP 打开（在仓库根目录起一个静态服务器），见 promo-cool/README.md。
+-->
+<style>
+@font-face { font-family: "Promo Sans"; font-weight: 400; src: url(fonts/NotoSansSC-Regular-subset.woff2) format("woff2"); }
+@font-face { font-family: "Promo Sans"; font-weight: 500; src: url(fonts/NotoSansSC-Medium-subset.woff2) format("woff2"); }
+@font-face { font-family: "Promo Sans"; font-weight: 700; src: url(fonts/NotoSansSC-Bold-subset.woff2) format("woff2"); }
+@font-face { font-family: "Promo Sans"; font-weight: 900; src: url(fonts/NotoSansSC-Black-subset.woff2) format("woff2"); }
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: #FFFFFF; overflow: hidden; }
+#stage { position: absolute; left: 0; top: 0; overflow: hidden; background: #FFFFFF;
+  font-family: "Promo Sans", sans-serif; color: #111114; -webkit-font-smoothing: antialiased; }
+#world { position: absolute; inset: 0; }
+#bg { position: absolute; inset: 0; }
+.scene { position: absolute; inset: 0; display: none; }
+.abs { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+iframe { border: 0; display: block; background: transparent; }
+canvas { display: block; }
+
+/* 窗口外框：圆角 + 细边 + 顶部细高光 */
+.frame { position: absolute; left: 0; top: 0; overflow: hidden; }
+.rim { position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  box-shadow: inset 0 0 0 var(--hair, 1px) rgba(17,17,20,0.08), inset 0 var(--hl, 1px) 0 rgba(255,255,255,0.95); }
+
+/* 示意桌面：显示器外框、图标、任务栏（都是原创的简单几何图形） */
+#bezel { position: absolute; background: linear-gradient(180deg, #FDFDFE, #F1F1F5); box-shadow: inset 0 0 0 1px rgba(17,17,20,0.07), inset 0 1px 0 #fff; }
+#screen { position: absolute; overflow: hidden; background: #F5F5F3; }
+#taskbar { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,0.72);
+  box-shadow: inset 0 1px 0 rgba(17,17,20,0.06); display: flex; align-items: center; justify-content: center; }
+#taskbar i { display: block; border-radius: 22%; margin: 0 0.45%; }
+
+/* 玻璃一镜：一道光扫过 */
+.sheen { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; overflow: hidden; }
+.sheen > div { position: absolute; top: -40%; height: 180%; width: 30%; left: 0;
+  background: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(160,200,255,0.12) 28%, rgba(255,255,255,0.75) 47%, rgba(255,255,255,0.85) 50%, rgba(255,255,255,0.75) 53%, rgba(255,180,220,0.12) 72%, rgba(255,255,255,0) 100%); }
+
+/* 字幕 / 大字 */
+.txt { position: absolute; left: 0; top: 0; white-space: nowrap; display: none; line-height: 1; }
+.txt > span { display: inline-block; transform-origin: 50% 60%; }
+
+#wipe { position: absolute; top: -10%; height: 120%; background: #9D6BFF; display: none; }
+#flash { position: absolute; inset: 0; background: #FFFFFF; opacity: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <!-- 方向模糊（模拟动态模糊）：只在快速运动的几帧打开 -->
+  <filter id="mbx" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB"><feGaussianBlur id="mbxk" stdDeviation="0 0"/></filter>
+</svg>
+<div id="stage">
+  <div id="world">
+    <div id="bg"></div>
+
+    <!-- 第 2、3 镜：时钟窗口（真实界面） -->
+    <div id="sceneClock" class="scene">
+      <div id="mbClock" class="abs" style="width:100%;height:100%">
+        <div id="win" class="abs">
+          <img id="winShadow" class="abs" alt="">
+          <div id="winFrame" class="frame"><iframe id="clockA" scrolling="no"></iframe><div class="rim"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 第 4 镜：进度线特写（按软件进度线的样式重建） -->
+    <div id="sceneComet" class="scene">
+      <canvas id="cometGlow" class="abs"></canvas>
+      <canvas id="comet" class="abs"></canvas>
+    </div>
+
+    <!-- 第 5 镜：动态壁纸（示意桌面） -->
+    <div id="sceneDesk" class="scene">
+      <img id="backdrop" class="abs" alt="">
+      <div id="mbDesk" class="abs" style="width:100%;height:100%">
+        <div id="deskCam" class="abs">
+          <img id="monShadow" class="abs" alt="">
+          <div id="bezel"></div>
+          <div id="screen">
+            <iframe id="clockB" class="abs" scrolling="no"></iframe>
+            <div id="icons" class="abs"></div>
+            <div id="taskbar"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 第 6 镜：玻璃（真实设置窗口 + 拆层） -->
+    <div id="sceneGlass" class="scene">
+      <canvas id="spots" class="abs"></canvas>
+      <div id="setPos" class="abs">
+        <img id="setShadow" class="abs" alt="">
+        <div id="set3d" class="abs" style="transform-style:preserve-3d">
+          <div id="setFull" class="frame"><iframe id="setFrame" scrolling="no"></iframe><div class="rim"></div><div class="sheen"><div id="sheenBand"></div></div></div>
+          <div id="lay0" class="frame lay"><iframe id="layFrame0" scrolling="no"></iframe></div>
+          <div id="lay1" class="frame lay"><iframe id="layFrame1" scrolling="no"></iframe><div class="rim"></div></div>
+          <div id="lay2" class="frame lay"><iframe id="layFrame2" scrolling="no"></iframe></div>
+          <div id="lay3" class="frame lay"><iframe id="layFrame3" scrolling="no"></iframe></div>
+        </div>
+      </div>
+    </div>
+
+    <canvas id="fx" class="abs"></canvas>
+    <canvas id="speed" class="abs"></canvas>
+    <div id="texts" class="abs" style="width:100%;height:100%"></div>
+  </div>
+  <div id="wipe"></div>
+  <div id="flash"></div>
+</div>
+
+<script>
+"use strict";
+(function () {
+  // =====================================================================
+  // 一、基本参数
+  // =====================================================================
+  const Q = new URLSearchParams(location.search);
+  const VERT = Q.get("layout") === "vertical";
+  const W = VERT ? 1080 : 1920, H = VERT ? 1920 : 1080;
+  const FPS = 30, BPM = 120, BEAT = 60 / BPM, BAR = BEAT * 4, DURATION = 32;
+  const APP_NAME = "桌面时钟";                 // 与 src/ExamClock/Models/AppInfo.cs 的 Name 一致
+  // 仓库根目录没有 LICENSE 文件，所以不写“开源”，写“源码公开”（见 README）
+  const END_SUB = "免费 · 源码公开 · 不联网";
+  const CREDIT = "由 Claude Code 及 DeepClaude 制作";
+  const WEB = "../src/ExamClock/Web/";
+  const PURPLE = "#9D6BFF", AMBER = "#FF9F1C", INK = "#111114";
+  const $ = (id) => document.getElementById(id);
+  const b = (n) => n * BEAT;                    // 第 n 拍（从 0 开始）的秒数
+
+  // 时钟页面的视口：横屏用 1920×1080；竖屏第 2、3 镜用 1080×1080（真实页面按窗口大小重新排版）
+  const CA = VERT ? { w: 1080, h: 1080 } : { w: 1920, h: 1080 };
+  const CB = { w: 1920, h: 1080 };              // 第 5 镜桌面里的时钟（16:9 屏幕）
+  const SW = 760, SH = 520;                     // 设置窗口（与软件 LogicalWidth/Height 相同）
+
+  // ---------------- 版式（横屏 / 竖屏分别排版） ----------------
+  const L = VERT ? {
+    big: 280, q: 520,                            // 第 1 镜大字
+    clockFront: { sx: 540, sy: 800, z: 0.92 },
+    capA: { y: 1430, size: 150 },                // 第 2 镜字幕（两行）
+    capB: { y: 1600, size: 150 },
+    cap3: { x: 540, y: 1520, size: 190, align: "center" },
+    comet: { y: 1060, x0: 70, x1: 1010, th: 22, headA: 0.30, headB: 0.70 },
+    cap4a: { y: 560, size: 230 }, cap4b: { y: 790, size: 230 }, cap4c: { y: 1330, size: 76 },
+    desk: { cx: 540, cy: 820, w: 960, bez: 14 },
+    cap5: { y: 1330, size: 120 },
+    set: { cx: 540, cy: 860, scale: 1.30 },
+    cap6: { y: 1560, size: 160 },
+    end: { titleY: 840, titleSize: 210, subY: 1030, subSize: 54, creditY: 1730, creditSize: 34 },
+  } : {
+    big: 300, q: 520,
+    clockFront: { sx: 960, sy: 520, z: 0.80 },
+    capA: { y: 960, size: 130, x: 960 },         // 第 2 镜字幕（一行，两段）
+    capB: null,
+    cap3: { x: 140, y: 945, size: 170, align: "left" },
+    comet: { y: 610, x0: 150, x1: 1770, th: 24, headA: 0.36, headB: 0.66 },
+    cap4a: { y: 320, size: 220 }, cap4b: null, cap4c: { y: 850, size: 76 },
+    desk: { cx: 960, cy: 440, w: 1180, bez: 16 },
+    cap5: { y: 985, size: 120 },
+    set: { cx: 960, cy: 455, scale: 1.32 },
+    cap6: { y: 985, size: 130 },
+    end: { titleY: 470, titleSize: 220, subY: 660, subSize: 58, creditY: 975, creditSize: 34 },
+  };
+
+  // =====================================================================
+  // 二、时间轴（秒）。全部落在 0.5 秒（一拍）的整数倍上；画面和音效都从这里取时间。
+  // =====================================================================
+  const TL = {
+    shots: [
+      { id: 1, name: "开场", start: 0, end: 4 },
+      { id: 2, name: "登场", start: 4, end: 8 },
+      { id: 3, name: "时间飞驰", start: 8, end: 14 },
+      { id: 4, name: "最后几分钟", start: 14, end: 18 },
+      { id: 5, name: "动态壁纸", start: 18, end: 23 },
+      { id: 6, name: "玻璃", start: 23, end: 28 },
+      { id: 7, name: "收尾", start: 28, end: 32 },
+    ],
+    // 画面切换（硬切 / 换角度 / 换壁纸）
+    cuts: [
+      { t: 4.0, name: "slam_start", what: "时钟甩进画面（开始）" },
+      { t: 5.0, name: "cut_side", what: "侧面" }, { t: 5.5, name: "cut_digits", what: "数字特写" },
+      { t: 6.0, name: "cut_line", what: "进度线特写" }, { t: 6.5, name: "cut_front", what: "正面" },
+      { t: 8.0, name: "cut_wide", what: "时间飞驰：全景" }, { t: 9.0, name: "cut_hhmm", what: "分钟特写" },
+      { t: 10.0, name: "cut_follow1", what: "跟随彗星头部" }, { t: 11.0, name: "cut_follow2", what: "跟随（更近）" },
+      { t: 12.0, name: "cut_follow3", what: "跟随（斜角）" }, { t: 12.5, name: "cut_follow4", what: "跟随（极近）" },
+      { t: 13.0, name: "cut_follow5", what: "跟随（带数字）" }, { t: 13.5, name: "cut_comet", what: "进度线特写" },
+      { t: 18.0, name: "cut_pullback", what: "急速拉远" },
+      { t: 23.0, name: "wipe_glass", what: "紫色擦除 → 玻璃" },
+      { t: 28.0, name: "wipe_end", what: "紫色擦除 → 片尾" },
+    ],
+    slam: [4.0, 4.5],            // 时钟从 4.0 秒甩出，4.5 秒砸到位
+    pushIn: [7.5, 8.0],          // 第 2 镜最后一拍：推近
+    flashes: [{ t: 3.5, len: 0.40, name: "flash_white" }, { t: 8.0, len: 0.2, name: "flash_cut", peak: 0.8 }, { t: 18.0, len: 0.30, name: "flash_through" }],
+    purpleBlock: [3.0, 3.5],     // 第 1 镜：紫色色块（“多久？”）
+    rush: [10.0, 14.0],          // 彗星飞驰（长呼啸）
+    amber: 14.0,                 // 进度线瞬间变琥珀色
+    pulses: [14.5, 15.0, 15.5, 16.0, 16.5, 17.0],   // 脉冲光环（每拍一次）
+    through: [17.5, 18.0],       // 缩放穿越（冲进进度线头部）
+    pull: [18.0, 18.75],         // 急速拉远
+    land: 19.0,                  // 图标、任务栏出现（时钟成为壁纸）
+    papers: [19.0, 19.5, 20.0, 20.5, 21.0, 21.5, 22.0, 22.5],   // 每拍换一种背景
+    wipes: [{ t: 23.0, len: 0.5, name: "wipe_glass" }, { t: 28.0, len: 0.5, name: "wipe_end" }],
+    setFly: [23.0, 23.5],        // 设置窗口飞入
+    iso: [24.0, 24.5],           // 转到斜俯视角
+    explode: [24.5, 25.0, 25.5], // 三层依次分开（每拍一层）
+    merge: [26.5, 27.0],         // 合回去
+    sweep: [27.0, 27.6],         // 一道光扫过玻璃
+  };
+
+  // 文字（每段在自己的拍点弹出；anim：pop 缩放回弹 / wipe 遮罩划出 / jump 逐字跳出 / slam 砸入 / fade 淡入）
+  const T = [];
+  function txt(o) { T.push(o); return o; }
+  if (true) {
+    const c = { x: W / 2, y: H / 2 };
+    txt({ id: "t_kaoshi", parts: [{ s: "考试", at: 0.0 }], out: 1.0, x: c.x, y: c.y, size: L.big, weight: 900, color: INK, anim: "pop" });
+    txt({ id: "t_haisheng", parts: [{ s: "还剩", at: 1.0 }], out: 2.0, x: c.x, y: c.y, size: L.big, weight: 900, color: PURPLE, anim: "wipe" });
+    txt({ id: "t_duojiu", parts: [{ s: "多", at: 2.0 }, { s: "久", at: 2.5 }], out: 3.0, x: c.x, y: c.y, size: L.big, weight: 900, color: INK, anim: "jump" });
+    txt({ id: "t_duojiu_q", parts: [{ s: "多久", at: 3.0 }, { s: "？", at: 3.0, slam: true }], out: 3.5, x: c.x, y: c.y, size: L.big, weight: 900, color: "#FFFFFF", anim: "pop" });
+    if (VERT) {
+      txt({ id: "t_yiyan", parts: [{ s: "一眼，", at: 6.5 }], out: 8.0, x: W / 2, y: L.capA.y, size: L.capA.size, weight: 900, color: INK, anim: "pop", exit: TL.pushIn });
+      txt({ id: "t_zhidao", parts: [{ s: "就知道。", at: 7.0 }], out: 8.0, x: W / 2, y: L.capB.y, size: L.capB.size, weight: 900, color: PURPLE, anim: "pop", exit: TL.pushIn });
+    } else {
+      txt({ id: "t_yiyan", parts: [{ s: "一眼，", at: 6.5 }, { s: "就知道。", at: 7.0, color: PURPLE }], out: 8.0, x: L.capA.x, y: L.capA.y, size: L.capA.size, weight: 900, color: INK, anim: "pop", exit: TL.pushIn });
+    }
+    const c3 = L.cap3;
+        // 第 3 镜的字放在紫色色块上（背景在高速运动，色块保证清楚）
+    txt({ id: "t_2h", parts: [{ s: "2", at: 8.0 }, { s: " 小时", at: 8.0 }], out: 10.0, x: c3.x, y: c3.y, size: c3.size, weight: 900, color: "#FFFFFF", anim: "slam", align: c3.align, box: PURPLE });
+    txt({ id: "t_line", parts: [{ s: "一条线", at: 10.0 }], out: 12.0, x: c3.x, y: c3.y, size: c3.size, weight: 900, color: "#FFFFFF", anim: "wipe", align: c3.align, box: PURPLE });
+    txt({ id: "t_see", parts: [{ s: "看", at: 12.0 }, { s: "得", at: 12.5 }, { s: "见", at: 13.0 }], out: 13.5, x: c3.x, y: c3.y, size: c3.size, weight: 900, color: "#FFFFFF", anim: "jump", align: c3.align, box: PURPLE });
+    if (VERT) {
+      txt({ id: "t_last", parts: [{ s: "最后", at: 14.5 }], out: 18.0, x: W / 2, y: L.cap4a.y, size: L.cap4a.size, weight: 900, color: INK, anim: "pop" });
+      txt({ id: "t_15", parts: [{ s: "15 分钟", at: 15.0 }], out: 18.0, x: W / 2, y: L.cap4b.y, size: L.cap4b.size, weight: 900, color: AMBER, anim: "slam" });
+    } else {
+      txt({ id: "t_last", parts: [{ s: "最后 ", at: 14.5 }, { s: "15 分钟", at: 15.0, color: AMBER, slam: true }], out: 18.0, x: W / 2, y: L.cap4a.y, size: L.cap4a.size, weight: 900, color: INK, anim: "pop" });
+    }
+    txt({ id: "t_remind", parts: [{ s: "它会提醒你", at: 16.0 }], out: 17.5, x: W / 2, y: L.cap4c.y, size: L.cap4c.size, weight: 700, color: "#55555E", anim: "wipe", ls: 0.12 });
+    txt({ id: "t_desk", parts: [{ s: "它就是你的桌面", at: 20.0 }], out: 23.0, x: W / 2, y: L.cap5.y, size: L.cap5.size, weight: 900, color: INK, anim: "wipe" });
+    txt({ id: "t_glass", parts: [{ s: "玻璃", at: 26.0 }, { s: "质感", at: 26.0, color: PURPLE }], out: 28.0, x: W / 2, y: L.cap6.y, size: L.cap6.size, weight: 900, color: INK, anim: "pop" });
+    const E = L.end;
+    txt({ id: "t_title", parts: [{ s: APP_NAME, at: 28.5 }], out: 99, x: W / 2, y: E.titleY, size: E.titleSize, weight: 900, color: INK, anim: "pop", ls: 0.04 });
+    txt({ id: "t_sub", parts: [{ s: END_SUB, at: 29.5 }], out: 99, x: W / 2, y: E.subY, size: E.subSize, weight: 500, color: "#4A4A52", anim: "wipe", ls: 0.10 });
+    txt({ id: "t_credit", parts: [{ s: CREDIT, at: 30.0 }], out: 99, x: W / 2, y: E.creditY, size: E.creditSize, weight: 500, color: "#7A7A84", anim: "fade", ls: 0.06, fadeLen: 1.0 });
+  }
+
+  // 假时钟：虚构的考试 2026-12-07（星期一）09:00–11:00 数学，东八区
+  const TZ = 480;
+  const wall = (h, m, s) => Date.UTC(2026, 11, 7, h, m, s) - TZ * 60000;
+  const EXAM0 = wall(9, 0, 0), EXAM1 = wall(11, 0, 0);
+  const EXAMS = [
+    { date: "2026-12-07", subject: "数学", start: "09:00", end: "11:00" },
+    { date: "2026-12-07", subject: "英语", start: "14:30", end: "16:30" },
+    { date: "2026-12-07", subject: "物理", start: "16:50", end: "18:20" },
+  ];
+  const CLOCK_CFG = { theme: "light", hour12: false, showSeconds: true, fontScale: 1, examEnabled: true,
+    examTitle: "", roomNo: "", warnMinutes: 15, sound: false, showUpcoming: false, showCountdown: true,
+    effects: true, fullscreen: false, exams: EXAMS };
+
+  // 第 2 镜：2 倍速，秒数正好每拍跳一下（4.0 秒时是 10:11:40）
+  const clock2 = (t) => wall(10, 11, 40) + Math.round((t - 4) * 2000);
+  // 第 3 镜：从 09:12 一路加速到 10:41（u 是本镜进度，越来越快）
+  const C3 = { t0: 8.0, t1: 13.5, a: wall(9, 12, 0), b: wall(10, 41, 0) };
+  const shape3 = (u) => 0.06 * u + 0.94 * Math.pow(u, 2.3);
+  const clock3 = (t) => Math.round(C3.a + (C3.b - C3.a) * shape3(clamp01((t - C3.t0) / (C3.t1 - C3.t0))));
+  const clock5 = (t) => wall(10, 20, 6) + Math.round((t - 18) * 1000);
+  const clock6 = (t) => wall(10, 22, 30) + Math.round((t - 23) * 1000);
+
+  // ---------- 曲线 ----------
+  function clamp01(x) { return Math.max(0, Math.min(1, x)); }
+  const lin = (t, a, b) => clamp01((t - a) / (b - a));
+  const mix = (a, b, k) => a + (b - a) * k;
+  const smooth = (x) => { x = clamp01(x); return x * x * (3 - 2 * x); };
+  const outCubic = (x) => { x = clamp01(x); return 1 - Math.pow(1 - x, 3); };
+  const inCubic = (x) => { x = clamp01(x); return x * x * x; };
+  const inQuad = (x) => { x = clamp01(x); return x * x; };
+  const outExpo = (x) => { x = clamp01(x); return x >= 1 ? 1 : 1 - Math.pow(2, -10 * x); };
+  const inOutCubic = (x) => { x = clamp01(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+  const outBack = (x, s = 1.9) => { x = clamp01(x); const c3 = s + 1; return 1 + c3 * Math.pow(x - 1, 3) + s * Math.pow(x - 1, 2); };
+  /** 阻尼回弹：0 时刻为 1，之后在 0 附近衰减振荡（用于砸到位后的轻微回弹） */
+  const ring = (dt, f = 7, d = 9) => dt < 0 ? 0 : Math.exp(-d * dt) * Math.cos(2 * Math.PI * f * dt);
+
+  // =====================================================================
+  // 三、真实页面：注入假时钟，装进 iframe
+  // =====================================================================
+  const FAKE = "<scr" + "ipt>(function(){var RD=Date;window.__fakeNow=RD.UTC(2026,11,7,1,0,0);" +
+    "function FD(){var a=arguments;if(!new.target)return new RD(window.__fakeNow).toString();" +
+    "return a.length?new (Function.prototype.bind.apply(RD,[null].concat([].slice.call(a))))():new RD(window.__fakeNow);}" +
+    "FD.prototype=RD.prototype;FD.now=function(){return window.__fakeNow};FD.UTC=RD.UTC;FD.parse=RD.parse;window.Date=FD;" +
+    "window.__raf=null;window.requestAnimationFrame=function(f){window.__raf=f;return 1};window.cancelAnimationFrame=function(){window.__raf=null};" +
+    "window.setTimeout=function(){return 0};window.setInterval=function(){return 0};" +
+    "})();</scr" + "ipt>";
+  const loadText = async (p) => (await fetch(p, { cache: "no-store" })).text();
+  const patch = (html) => html.split("@APP_NAME@").join(APP_NAME).replace("<head>", "<head>" + FAKE);
+  // 与 src/ExamClock/Models/WebAssets.cs 相同：把 index.html 的两段主题变量放进 settings.html 的占位符
+  function themeVars(indexHtml) {
+    const a = indexHtml.indexOf(":root, body.theme-dark {"), b2 = indexHtml.indexOf("body.theme-light {", a), c = indexHtml.indexOf("\n}", b2);
+    return indexHtml.substring(a, c + 2);
+  }
+  function loadFrame(frame, html, w, h) {
+    if (w) { frame.setAttribute("width", w); frame.setAttribute("height", h); }
+    return new Promise((res) => { frame.addEventListener("load", () => res(frame.contentWindow), { once: true }); frame.srcdoc = html; });
+  }
+
+  // 页面自己的 CSS 动画全部暂停，每帧按时间设定进度：
+  // 一次性动画（秒数滚动等）按考试时间推进；循环动画（冒号呼吸、色块漂移）按片子时间推进
+  const animMeta = new WeakMap();
+  const isLoop = (name) => name === "colonBreath" || name.indexOf("drift") === 0;
+  function syncAnims(win, videoMs, fakeMs) {
+    for (const a of win.document.getAnimations()) {
+      let m = animMeta.get(a);
+      if (!m) { m = { start: Math.floor(fakeMs / 1000) * 1000 }; animMeta.set(a, m); }
+      if (m.skip) continue;
+      a.pause();
+      a.currentTime = isLoop(a.animationName || "") ? videoMs : Math.max(0, fakeMs - m.start);
+    }
+  }
+  function settleAnims(win) {
+    for (const a of win.document.getAnimations()) {
+      if (isLoop(a.animationName || "")) continue;
+      try { a.finish(); } catch (e) { }
+      animMeta.set(a, { skip: true });
+    }
+  }
+  const lastKey = new Map();   // 每个页面上一次渲染的“镜头”：换镜头时先重置（第一帧不滚动，和软件刚显示时一样）
+  function driveClock(win, key, sub, videoMs, fakeMs) {
+    win.__fakeNow = fakeMs;
+    if (lastKey.get(key) !== sub) { lastKey.set(key, sub); win.examClock.applyConfig({}); }
+    else win.examClock.render();
+    const bd = win.document.getElementById("bgdrift");
+    if (bd) {   // 背景漂移按真实流逝的时间计算（同软件的公式），时间被压缩时不来回晃
+      const tt = (wall(10, 0, 0) + videoMs) / 1000, TAU = Math.PI * 2;
+      bd.style.transform = "translate3d(" + (4 * Math.sin(TAU * tt / 180)).toFixed(3) + "%," + (3 * Math.sin(TAU * tt / 240 + 1)).toFixed(3) + "%,0)";
+    }
+    syncAnims(win, videoMs, fakeMs);
+  }
+
+  // =====================================================================
+  // 四、静态图层（只画一次）
+  // =====================================================================
+  /** 抖动：大面积柔和渐变加 ±1 级固定伪随机扰动，避免 8 位色带 */
+  function dither(g, w, h, amp = 2, alphaOnly = true) {
+    const im = g.getImageData(0, 0, w, h), d = im.data;
+    let seed = 12345;
+    const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+    for (let i = 0; i < d.length; i += 4) {
+      const n = (rnd() + rnd() - 1) * amp;
+      if (alphaOnly) { if (d[i + 3]) d[i + 3] = Math.max(0, Math.min(255, Math.round(d[i + 3] + n))); }
+      else { d[i] = Math.max(0, Math.min(255, Math.round(d[i] + n))); d[i + 1] = Math.max(0, Math.min(255, Math.round(d[i + 1] + n))); d[i + 2] = Math.max(0, Math.min(255, Math.round(d[i + 2] + n))); }
+    }
+    g.putImageData(im, 0, 0);
+  }
+  /** 柔和投影（四分之一尺寸绘制再放大） */
+  function shadowImage(w, h, r, layers) {
+    const pad = Math.max(...layers.map(s => s.blur * 2.6 + s.dy)), q = 4, c = document.createElement("canvas");
+    c.width = Math.ceil((w + pad * 2) / q); c.height = Math.ceil((h + pad * 2) / q);
+    const g = c.getContext("2d");
+    for (const s of layers) {
+      g.save(); g.filter = "blur(" + (s.blur / q) + "px)"; g.fillStyle = "rgba(30,24,60," + s.alpha + ")";
+      g.beginPath(); g.roundRect((pad + s.inset) / q, (pad + s.inset + s.dy) / q, (w - 2 * s.inset) / q, (h - 2 * s.inset) / q, r / q); g.fill(); g.restore();
+    }
+    dither(g, c.width, c.height, 2);
+    return { url: c.toDataURL("image/png"), pad, w: c.width * q, h: c.height * q };
+  }
+  function placeShadow(img, sh) { img.src = sh.url; img.style.width = sh.w + "px"; img.style.height = sh.h + "px"; img.style.transform = "translate(" + (-sh.pad) + "px," + (-sh.pad) + "px)"; return sh.pad; }
+
+  // ---- 示意桌面的背景（全部原创：渐变、柔和几何、淡色风景），半尺寸绘制一次 ----
+  function paperImages() {
+    const q = 2, w = W / q, h = H / q, list = [];
+    const mk = (draw) => { const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); draw(g, w, h); dither(g, w, h, 1.6, false); list.push(c.toDataURL("image/jpeg", 0.95)); };
+    const lg = (g, x0, y0, x1, y1, stops) => { const gr = g.createLinearGradient(x0, y0, x1, y1); stops.forEach(([o, c]) => gr.addColorStop(o, c)); return gr; };
+    const rg = (g, x, y, r, stops) => { const gr = g.createRadialGradient(x, y, 0, x, y, r); stops.forEach(([o, c]) => gr.addColorStop(o, c)); return gr; };
+    const M = Math.max(w, h);
+    // 0 落位时：干净的浅灰
+    mk((g) => { g.fillStyle = lg(g, 0, 0, 0, h, [[0, "#FAFAFC"], [1, "#ECECF2"]]); g.fillRect(0, 0, w, h); });
+    // 1 渐变：薰衣草 → 蜜桃
+    mk((g) => { g.fillStyle = lg(g, 0, 0, w, h, [[0, "#EDE6FF"], [0.55, "#F8EEF6"], [1, "#FFE9DA"]]); g.fillRect(0, 0, w, h); });
+    // 2 柔和几何：大圆和圆角块
+    mk((g) => {
+      g.fillStyle = "#F3F6FB"; g.fillRect(0, 0, w, h);
+      g.fillStyle = "#DCE7FB"; g.beginPath(); g.arc(w * 0.12, h * 0.85, M * 0.32, 0, 7); g.fill();
+      g.fillStyle = "#E8E0FD"; g.beginPath(); g.arc(w * 0.92, h * 0.1, M * 0.26, 0, 7); g.fill();
+      g.fillStyle = "#FBE7EF"; g.beginPath(); g.roundRect(w * 0.70, h * 0.62, M * 0.22, M * 0.22, M * 0.05); g.fill();
+      g.fillStyle = "#E0F3EE"; g.beginPath(); g.roundRect(w * 0.06, h * 0.06, M * 0.12, M * 0.12, M * 0.03); g.fill();
+    });
+    // 3 淡色风景：天空、太阳、三层山
+    mk((g) => {
+      g.fillStyle = lg(g, 0, 0, 0, h, [[0, "#EAF3FF"], [0.6, "#FFF4EA"], [1, "#FFF8F2"]]); g.fillRect(0, 0, w, h);
+      g.fillStyle = "#FFE2C4"; g.beginPath(); g.arc(w * 0.68, h * 0.42, M * 0.07, 0, 7); g.fill();
+      const hill = (yb, amp, ph, col) => { g.fillStyle = col; g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 4) g.lineTo(x, h * yb - Math.sin(x / w * 5.2 + ph) * h * amp - Math.sin(x / w * 11 + ph * 2) * h * amp * 0.3); g.lineTo(w, h); g.fill(); };
+      hill(0.62, 0.07, 0.4, "#DCE6F5"); hill(0.74, 0.06, 2.1, "#CFDCEB"); hill(0.86, 0.05, 4.0, "#E6DDF0");
+    });
+    // 4 渐变：薄荷 → 天蓝
+    mk((g) => { g.fillStyle = lg(g, w, 0, 0, h, [[0, "#E2F7F1"], [0.5, "#EEF6FB"], [1, "#E3ECFF"]]); g.fillRect(0, 0, w, h);
+      g.fillStyle = rg(g, w * 0.25, h * 0.3, M * 0.45, [[0, "rgba(255,255,255,0.75)"], [1, "rgba(255,255,255,0)"]]); g.fillRect(0, 0, w, h); });
+    // 5 柔和几何：斜向条带
+    mk((g) => {
+      g.fillStyle = "#FBF7F1"; g.fillRect(0, 0, w, h);
+      const cols = ["#F6E7D6", "#F1E8FA", "#E4EEF9", "#E9F5EC"];
+      g.save(); g.translate(w / 2, h / 2); g.rotate(-0.5);
+      for (let i = -6; i <= 6; i++) { g.fillStyle = cols[(i + 12) % 4]; g.fillRect(i * M * 0.14, -M, M * 0.07, M * 2); }
+      g.restore();
+    });
+    // 6 淡色风景：湖面与远山（对称倒影）
+    mk((g) => {
+      g.fillStyle = lg(g, 0, 0, 0, h, [[0, "#F2ECFF"], [0.5, "#FDF5F0"], [0.5, "#EEF1FA"], [1, "#E6ECF8"]]); g.fillRect(0, 0, w, h);
+      for (const [s, col] of [[1, "#DED6F2"], [-1, "#E3E2F3"]]) {
+        g.fillStyle = col; g.beginPath(); g.moveTo(0, h / 2);
+        for (let x = 0; x <= w; x += 4) g.lineTo(x, h / 2 - s * (Math.max(0, Math.sin(x / w * 3.6 + 0.6)) * h * 0.16 + Math.sin(x / w * 13) * h * 0.012));
+        g.lineTo(w, h / 2); g.fill();
+      }
+    });
+    // 7 渐变：暖白 → 淡紫（收尾）
+    mk((g) => { g.fillStyle = rg(g, w * 0.5, h * 0.45, M * 0.75, [[0, "#FFFFFF"], [0.6, "#F3EEFF"], [1, "#E9E2FF"]]); g.fillRect(0, 0, w, h); });
+    return list;
+  }
+
+  // 示意桌面图标：原创几何形状，下方灰色短条代替文字
+  const ICONS = [
+    { bg: ["#ECE6FF", "#DCD1FF"], fg: "#8F73F0", shape: "circle" },
+    { bg: ["#E3EFFF", "#CFE2FA"], fg: "#5B8FD6", shape: "lines" },
+    { bg: ["#FFF1E0", "#FBE2C4"], fg: "#D69A50", shape: "tri" },
+    { bg: ["#DFF6EF", "#C9EDE2"], fg: "#4FAE93", shape: "square" },
+  ];
+  function iconSvg(ic, s) {
+    const c = s / 2, k = s * 0.2;
+    const g = { circle: `<circle cx="${c}" cy="${c}" r="${k}" fill="${ic.fg}"/>`,
+      lines: `<g stroke="${ic.fg}" stroke-width="${s * 0.06}" stroke-linecap="round"><line x1="${c - k}" y1="${c - k * 0.7}" x2="${c + k}" y2="${c - k * 0.7}"/><line x1="${c - k}" y1="${c}" x2="${c + k}" y2="${c}"/><line x1="${c - k}" y1="${c + k * 0.7}" x2="${c + k * 0.4}" y2="${c + k * 0.7}"/></g>`,
+      tri: `<path d="M${c} ${c - k} L${c + k * 1.05} ${c + k * 0.8} L${c - k * 1.05} ${c + k * 0.8} Z" fill="${ic.fg}" stroke="${ic.fg}" stroke-width="${s * 0.04}" stroke-linejoin="round"/>`,
+      square: `<rect x="${c - k * 0.9}" y="${c - k * 0.9}" width="${k * 1.8}" height="${k * 1.8}" rx="${k * 0.35}" fill="${ic.fg}"/>` }[ic.shape];
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${s}" height="${s}"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${ic.bg[0]}"/><stop offset="1" stop-color="${ic.bg[1]}"/></linearGradient></defs>` +
+      `<rect x="0.5" y="0.5" width="${s - 1}" height="${s - 1}" rx="${s * 0.24}" fill="url(#g)" stroke="rgba(17,17,20,0.06)"/>${g}</svg>`;
+  }
+
+  let PAPERS = [];
+  const D = L.desk, deskW = D.w, deskH = Math.round(D.w * 9 / 16);   // 屏幕可见区域
+  const SZ = L.set.scale, SWZ = Math.round(SW * SZ), SHZ = Math.round(SH * SZ);
+  let setShadowPad = 0;
+  const textEls = new Map();
+
+  function buildStatic() {
+    const st = $("stage"); st.style.width = W + "px"; st.style.height = H + "px";
+    document.body.style.width = W + "px"; document.body.style.height = H + "px";
+
+    // 时钟窗口（第 2、3 镜）
+    const winR = 30;
+    $("winFrame").style.cssText += `;width:${CA.w}px;height:${CA.h}px;border-radius:${winR}px;--hair:2px;--hl:2px`;
+    placeShadow($("winShadow"), shadowImage(CA.w, CA.h, winR, [{ blur: 120, alpha: 0.12, inset: 50, dy: 80 }, { blur: 30, alpha: 0.08, inset: 20, dy: 22 }]));
+
+    // 示意桌面（第 5 镜）：显示器外框 + 屏幕（真实时钟页面当壁纸）+ 图标 + 任务栏
+    const bz = D.bez, mr = Math.round(bz * 1.6);
+    $("bezel").style.cssText += `;left:${-bz}px;top:${-bz}px;width:${deskW + 2 * bz}px;height:${deskH + 2 * bz}px;border-radius:${mr}px`;
+    $("screen").style.cssText += `;left:0;top:0;width:${deskW}px;height:${deskH}px;border-radius:${Math.round(bz * 0.5)}px`;
+    const fit = deskW / CB.w;
+    $("clockB").style.transform = `scale(${fit})`;
+    placeShadow($("monShadow"), shadowImage(deskW + 2 * bz, deskH + 2 * bz, mr, [{ blur: 80, alpha: 0.12, inset: 40, dy: 50 }, { blur: 16, alpha: 0.08, inset: 8, dy: 10 }]));
+    $("monShadow").style.transform += ` translate(${-bz}px,${-bz}px)`;
+    const s = Math.round(deskW * 0.046), icons = $("icons");
+    ICONS.forEach((ic, i) => {
+      const x = deskW * 0.022, y = deskH * 0.05 + i * deskH * 0.175;
+      const wrap = document.createElement("div"); wrap.className = "abs icon"; wrap.style.transformOrigin = `${x + s / 2}px ${y + s / 2}px`;
+      const im = document.createElement("img"); im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(iconSvg(ic, s));
+      im.className = "abs"; im.style.transform = `translate(${x}px,${y}px)`; wrap.appendChild(im);
+      const bar = document.createElement("div"); bar.className = "abs";
+      bar.style.cssText = `width:${s * 0.7}px;height:${Math.max(3, s * 0.09)}px;border-radius:9px;background:rgba(17,17,20,0.18);transform:translate(${x + s * 0.15}px,${y + s * 1.16}px)`;
+      wrap.appendChild(bar); icons.appendChild(wrap);
+    });
+    const tb = $("taskbar"), th = Math.round(deskH * 0.06);
+    tb.style.height = th + "px";
+    ["#8F73F0", "#5B8FD6", "#D69A50", "#4FAE93", "#C7C7D1"].forEach((c, i) => { const e = document.createElement("i"); e.style.cssText = `width:${th * 0.56}px;height:${th * 0.56}px;background:${c};opacity:${i === 4 ? 0.8 : 0.85}`; tb.appendChild(e); });
+    PAPERS = paperImages();
+    const bd = $("backdrop"); bd.style.width = W + "px"; bd.style.height = H + "px";
+
+    // 进度线特写的画布（光晕四分之一尺寸）
+    $("comet").width = W; $("comet").height = H;
+    const cg = $("cometGlow"); cg.width = W / 4; cg.height = H / 4; cg.style.width = W + "px"; cg.style.height = H + "px";
+    const sp = $("speed"); sp.width = W; sp.height = H;
+    const fxc = $("fx"); fxc.width = W / 4; fxc.height = H / 4; fxc.style.width = W + "px"; fxc.style.height = H + "px";
+    const spots = $("spots"); spots.width = W / 4; spots.height = H / 4; spots.style.width = W + "px"; spots.style.height = H + "px";
+
+    // 设置窗口（第 6 镜）：完整窗口 + 4 个拆层
+    const sr = 8 * SZ;
+    for (const id of ["setFull", "lay0", "lay1", "lay2", "lay3"]) $(id).style.cssText += `;width:${SWZ}px;height:${SHZ}px;border-radius:${sr}px;--hair:1px;--hl:1px`;
+    setShadowPad = placeShadow($("setShadow"), shadowImage(SWZ, SHZ, sr, [{ blur: 70, alpha: 0.13, inset: 30, dy: 48 }, { blur: 16, alpha: 0.08, inset: 8, dy: 12 }]));
+
+    // 文字
+    const host = $("texts");
+    for (const o of T) {
+      const el = document.createElement("div"); el.className = "txt";
+      el.style.cssText += `;font-size:${o.size}px;font-weight:${o.weight};color:${o.color};letter-spacing:${o.ls || 0}em`;
+      if (o.box) el.style.cssText += `;background:${o.box};padding:${o.size * 0.16}px ${o.size * 0.26}px ${o.size * 0.2}px;border-radius:${o.size * 0.12}px;overflow:hidden;transform-origin:${o.align === "left" ? "0" : "50%"} 50%`;
+      o.spans = o.parts.map((p) => { const sp = document.createElement("span"); sp.textContent = p.s.replace(/ /g, " "); if (p.color) sp.style.color = p.color; el.appendChild(sp); return sp; });
+      host.appendChild(el); textEls.set(o.id, el); o.el = el;
+    }
+  }
+
+  // =====================================================================
+  // 五、每帧渲染
+  // =====================================================================
+  const shotAt = (t) => (TL.shots.find(s => t >= s.start && t < s.end) || TL.shots[TL.shots.length - 1]).id;
+  const show = (id, on) => { const e = $(id); const v = on ? "block" : "none"; if (e.style.display !== v) e.style.display = v; };
+  let geomA = null, geomB = null;   // 时钟页面里各元素的位置（读一次）
+  function readGeom(win, cw) {
+    const r = (id) => { const x = win.document.getElementById(id).getBoundingClientRect(); return { x: x.left, y: x.top, w: x.width, h: x.height, cx: x.left + x.width / 2, cy: x.top + x.height / 2 }; };
+    return { bar: r("bar-track"), time: r("time"), hh: r("hh"), mm: r("mm"), ss: r("ss"), exam: r("exam"), cw };
+  }
+  const progress = (ms) => clamp01((ms - EXAM0) / (EXAM1 - EXAM0));
+  const headX = (g, ms) => g.bar.x + g.bar.w * progress(ms);
+
+  function setMotionBlur(el, sx, sy) {
+    sx = Math.min(16, Math.abs(sx)); sy = Math.min(16, Math.abs(sy));
+    if (sx < 0.6 && sy < 0.6) { if (el.style.filter) el.style.filter = ""; return; }
+    $("mbxk").setAttribute("stdDeviation", sx.toFixed(2) + " " + sy.toFixed(2));
+    el.style.filter = "url(#mbx)";
+  }
+  /** 时钟窗口取景：页面点 (fx,fy) 放到画面 (sx,sy)，缩放 z，绕该点 3D 旋转 */
+  function view(el, v) {
+    el.style.transformOrigin = `${v.fx.toFixed(2)}px ${v.fy.toFixed(2)}px`;
+    el.style.transform = `translate(${(v.sx - v.fx).toFixed(2)}px,${(v.sy - v.fy).toFixed(2)}px) perspective(${v.p || 2400}px) rotateX(${(v.rx || 0).toFixed(3)}deg) rotateY(${(v.ry || 0).toFixed(3)}deg) rotateZ(${(v.rz || 0).toFixed(3)}deg) scale(${v.z.toFixed(5)})`;
+  }
+  const lerpView = (a, c, k) => { const o = {}; for (const key of Object.keys(a)) o[key] = mix(a[key], c[key] !== undefined ? c[key] : a[key], k); return o; };
+
+  let shake = { x: 0, y: 0 };
+  function renderAt(t) {
+    const shot = shotAt(t), videoMs = Math.round(t * 1000);
+    shake = { x: 0, y: 0 };
+    const sceneOf = { 1: null, 2: "sceneClock", 3: t < 13.5 ? "sceneClock" : "sceneComet", 4: "sceneComet", 5: "sceneDesk", 6: "sceneGlass", 7: null };
+    // 擦除转场：色块完全盖住画面之后才换场景
+    let sc = sceneOf[shot];
+    if (shot === 6 && t < TL.wipes[0].t + TL.wipes[0].len / 2) sc = "sceneDesk";
+    if (shot === 7 && t < TL.wipes[1].t + TL.wipes[1].len / 2) sc = "sceneGlass";
+    for (const id of ["sceneClock", "sceneComet", "sceneDesk", "sceneGlass"]) show(id, sc === id);
+    show("speed", false); show("fx", false);
+
+    // 背景
+    let bg = "#FFFFFF";
+    if (shot === 1 && t >= TL.purpleBlock[0] && t < TL.purpleBlock[1]) bg = PURPLE;
+    if (sc === "sceneClock") bg = "radial-gradient(120% 100% at 50% 42%, #FFFFFF 0%, #F4F4F8 55%, #E9E9F0 100%)";
+    if (sc === "sceneGlass") bg = "#F7F6FB";
+    if ($("bg").__bg !== bg) { $("bg").style.background = bg; $("bg").__bg = bg; }
+
+    if (sc === "sceneClock") (t < 8 ? renderShot2 : renderShot3)(t, videoMs);
+    if (sc === "sceneComet") renderComet(t);
+    if (sc === "sceneDesk") renderDesk(t, videoMs);
+    if (sc === "sceneGlass") renderGlass(t, videoMs);
+
+    renderTexts(t);
+
+    // 抖动（只作用于画面内容，不动白闪和擦除色块）
+    $("world").style.transform = shake.x || shake.y ? `translate(${shake.x.toFixed(2)}px,${shake.y.toFixed(2)}px)` : "";
+
+    // 白闪：起始那一帧最亮，随后快速退去
+    let f = 0;
+    for (const fl of TL.flashes) if (t >= fl.t && t < fl.t + fl.len) f = Math.max(f, (fl.peak || 1) * (1 - outCubic(lin(t, fl.t, fl.t + fl.len))));
+    if (t >= TL.through[0] && t < TL.through[1]) f = Math.max(f, inCubic(lin(t, TL.through[0] + 0.2, TL.through[1])));
+    $("flash").style.opacity = f.toFixed(4);
+
+    // 紫色色块擦除：从左往右扫过（先盖住，再露出新画面）
+    let wp = null;
+    for (const w of TL.wipes) if (t >= w.t && t < w.t + w.len) wp = w;
+    const we = $("wipe");
+    if (wp) {
+      const k = inOutCubic(lin(t, wp.t, wp.t + wp.len)), bw = W * 1.5;
+      we.style.display = "block"; we.style.width = bw + "px";
+      we.style.left = "0px";
+      we.style.transform = `translateX(${mix(-bw + W * 0.08, W * 1.15, k).toFixed(1)}px) skewX(-12deg)`;   // 拍点那一帧色块已进入画面
+    } else we.style.display = "none";
+    return true;
+  }
+
+  // ---- 文字 ----
+  function renderTexts(t) {
+    for (const o of T) {
+      const first = o.parts[0].at;
+      const on = t >= first && t < o.out;
+      const el = o.el;
+      if (!on) { if (el.style.display !== "none") el.style.display = "none"; continue; }
+      if (el.style.display !== "block") el.style.display = "block";
+      // 定位：(x, y) 是文字中心（左对齐时是左边缘），先按完整文字排好，未出现的字只是不可见
+      const wpx = el.__w || (el.__w = el.getBoundingClientRect().width / (el.__s || 1));
+      const left = o.align === "left" ? o.x : o.x - wpx / 2;
+      el.style.left = left.toFixed(1) + "px"; el.style.top = (o.y - o.size * (o.box ? 0.72 : 0.56)).toFixed(1) + "px";
+      if (o.box) el.style.transform = `scaleX(${outCubic((t - first) / 0.12).toFixed(4)})`;
+      if (o.exit) {   // 随镜头推近：放大并淡出
+        const k = inCubic(lin(t, o.exit[0], o.exit[1]));
+        el.style.transformOrigin = `${(W / 2 - left).toFixed(1)}px ${(H * 0.4 - (o.y - o.size * 0.56)).toFixed(1)}px`;
+        el.style.transform = k > 0 ? `scale(${(1 + 1.2 * k).toFixed(4)})` : ""; el.style.opacity = (1 - k).toFixed(4);
+      }
+      o.parts.forEach((p, i) => {
+        const sp = o.spans[i], dt = t - p.at;
+        let tf = "", op = 1, clip = "";
+        if (dt < 0) op = 0;
+        else if (o.anim === "fade") op = smooth(dt / (o.fadeLen || 0.5));
+        else if (p.slam || o.anim === "slam") { const k = outCubic(dt / 0.16); tf = `scale(${mix(2.1, 1, k).toFixed(4)})`; op = Math.min(1, 0.35 + dt / 0.07); }
+        else if (o.anim === "pop") { const k = outBack(dt / 0.24); tf = `scale(${mix(0.45, 1, k).toFixed(4)})`; }
+        else if (o.anim === "jump") { const k = outBack(dt / 0.22, 2.4); tf = `translateY(${mix(0.45 * o.size, 0, k).toFixed(2)}px) scale(${mix(0.7, 1, Math.min(1, k)).toFixed(4)})`; }
+        else if (o.anim === "wipe") { const k = 0.3 + 0.7 * outCubic(dt / 0.22); /* 拍点那一帧已露出 30% */ clip = `inset(-20% ${((1 - k) * 100).toFixed(2)}% -20% 0)`; tf = `translateX(${mix(-0.25 * o.size, 0, k).toFixed(2)}px)`; }
+        sp.style.opacity = op.toFixed(4); sp.style.transform = tf; sp.style.clipPath = clip;
+      });
+      // 第 1 镜结束时的“？”：随白闪向镜头冲过来（缩放穿越）
+      if (o.id === "t_duojiu_q") {}
+    }
+  }
+
+  // ---- 第 2 镜：登场 ----
+  function renderShot2(t, videoMs) {
+    const g = geomA, win = $("win");
+    let sub = t < 5 ? "slam" : t < 5.5 ? "side" : t < 6 ? "digits" : t < 6.5 ? "line" : "front";
+    const fake = clock2(t);
+    driveClock(clockWinA, "A", "s2" + (sub === "slam" ? "" : sub), videoMs, fake);
+    const cx = CA.w / 2, cy = CA.h / 2, F = L.clockFront;
+    const front = { fx: cx, fy: cy, sx: F.sx, sy: F.sy, z: F.z, rx: 0, ry: 0, rz: 0 };
+    let v, mbx = 0;
+    if (sub === "slam") {
+      // 4.0 → 4.5：从右侧远处甩进来（越来越快），4.5 砸到位，然后轻微回弹 + 画面震动
+      const u = lin(t, TL.slam[0], TL.slam[1]), k = 0.25 * u + 0.75 * inQuad(u);
+      const from = { fx: cx, fy: cy, sx: F.sx + W * (VERT ? 0.55 : 0.42), sy: F.sy - H * 0.06, z: F.z * 1.75, rx: -8, ry: -62, rz: 7 };
+      v = lerpView(from, front, k);
+      if (t >= TL.slam[1]) { const r = ring(t - TL.slam[1], 6, 10); v = Object.assign({}, front, { z: F.z * (1 + 0.035 * r), ry: 3 * r }); shake = { x: 0, y: 12 * ring(t - TL.slam[1], 11, 14) }; }
+      else mbx = 4 + 14 * u;   // 越快越糊
+    } else if (sub === "side") {
+      const k = outCubic(lin(t, 5, 5.5));
+      v = { fx: cx, fy: cy * 0.85, sx: F.sx - (VERT ? 10 : 40), sy: F.sy - (VERT ? 0 : 20), z: F.z * mix(0.96, 1.0, k), rx: 7, ry: mix(-40, -32, k), rz: 0, p: 2000 };
+    } else if (sub === "digits") {
+      const k = outCubic(lin(t, 5.5, 6));
+      v = { fx: g.ss.cx, fy: g.ss.cy, sx: W * 0.5, sy: VERT ? 860 : H * 0.5, z: mix(VERT ? 3.6 : 2.55, VERT ? 3.8 : 2.7, k), rx: 0, ry: mix(10, 6, k), rz: 0 };
+    } else if (sub === "line") {
+      const k = outCubic(lin(t, 6, 6.5)), hx = headX(g, fake);
+      v = { fx: hx, fy: g.bar.cy, sx: W * (VERT ? 0.62 : 0.6), sy: VERT ? 900 : H * 0.52, z: mix(VERT ? 4.6 : 3.4, VERT ? 4.9 : 3.65, k), rx: 0, ry: mix(-22, -17, k), rz: 0 };
+    } else {
+      // 6.5 起：正面 3/4 视角（字幕在下方），7.5 起推近
+      const k = outCubic(lin(t, 6.5, 7.5));
+      const base = { fx: cx, fy: cy, sx: F.sx, sy: VERT ? 760 : 440, z: F.z * (VERT ? 0.92 : 0.82), rx: 4, ry: mix(16, 10, k), rz: 0 };
+      const p = inCubic(lin(t, TL.pushIn[0], TL.pushIn[1]));
+      v = lerpView(base, { fx: g.mm.cx, fy: g.mm.cy, sx: W / 2, sy: base.sy, z: F.z * 2.4, rx: 0, ry: 0, rz: 0 }, p);
+      mbx = 10 * p;
+    }
+    view(win, v);
+    setMotionBlur($("mbClock"), mbx, mbx * 0.25);
+  }
+
+  // ---- 第 3 镜：时间飞驰（镜头跟着进度线头部） ----
+  const SUB3 = [
+    // [开始, 名称, 取景（follow: 跟随头部）]
+    [8.0, "wide"], [9.0, "hhmm"], [10.0, "f1"], [11.0, "f2"], [12.0, "f3"], [12.5, "f4"], [13.0, "f5"],
+  ];
+  function renderShot3(t, videoMs) {
+    const g = geomA;
+    let i = SUB3.length - 1; while (i > 0 && t < SUB3[i][0]) i--;
+    const [t0, name] = SUB3[i], t1 = i + 1 < SUB3.length ? SUB3[i + 1][0] : 13.5;
+    const fake = clock3(t);
+    driveClock(clockWinA, "A", "s3" + name, videoMs, fake);
+    const k = lin(t, t0, t1), cx = CA.w / 2, cy = CA.h / 2, F = L.clockFront;
+    const hx = headX(g, fake);
+    // 头部速度（页面像素 / 秒）：用于动态模糊和速度线
+    const hv = (headX(g, clock3(t + 1 / 60)) - headX(g, clock3(t - 1 / 60))) * 30;
+    let v, follow = false;
+    if (name === "wide") v = { fx: cx, fy: cy, sx: W / 2, sy: VERT ? 760 : 430, z: F.z * (VERT ? 0.9 : 0.80) * mix(1, 1.06, k), rx: 6, ry: mix(-20, -14, k), rz: 0 };
+    else if (name === "hhmm") v = { fx: (g.hh.x + g.mm.x + g.mm.w) / 2, fy: g.time.cy, sx: W / 2, sy: VERT ? 820 : 400, z: (VERT ? 1.75 : 1.22) * mix(1, 1.08, k), rx: 0, ry: mix(8, 4, k), rz: 0 };
+    else {
+      follow = true;
+      const P = {
+        f1: { sxr: 0.62, sy: VERT ? 860 : 470, z: VERT ? 3.4 : 2.5, ry: -24, rx: 4, rz: 0 },
+        f2: { sxr: 0.58, sy: VERT ? 560 : 480, z: VERT ? 4.0 : 3.6, ry: 0, rx: 0, rz: -2 },
+        f3: { sxr: 0.66, sy: VERT ? 840 : 450, z: VERT ? 3.0 : 2.2, ry: 26, rx: -8, rz: 0 },
+        f4: { sxr: 0.56, sy: VERT ? 520 : 500, z: VERT ? 4.8 : 4.4, ry: -10, rx: 0, rz: 3 },
+        f5: { sxr: 0.64, sy: VERT ? 980 : 560, z: VERT ? 2.0 : 1.5, ry: -14, rx: 5, rz: 0, fy: -0.55 },
+      }[name];
+      const fy = P.fy ? g.bar.cy + (g.time.cy - g.bar.cy) * -P.fy : g.bar.cy;
+      v = { fx: hx, fy: fy, sx: W * P.sxr, sy: P.sy, z: P.z * mix(1, 1.05, k), rx: P.rx, ry: P.ry * mix(1, 0.85, k), rz: P.rz };
+    }
+    view($("win"), v);
+    const sp = Math.abs(hv) * v.z / FPS;   // 画面每帧移动的像素
+    setMotionBlur($("mbClock"), follow ? Math.min(7, sp * 0.22) : 0, 0);
+    if (follow) {
+      drawSpeedLines(t, hx * v.z, Math.min(1, 0.35 + sp / 30), v.sy, PURPLE_RGB);
+      // 彗星拖尾的光（宣传片加的光效）：沿进度线方向，在头部后面
+      const head = project($("win"), v, hx, g.bar.cy), tail = project($("win"), v, hx - 400, g.bar.cy);
+      const ang = Math.atan2(head[1] - tail[1], head[0] - tail[0]);
+      const fx = fxCanvas();
+      streak(fx, head[0], head[1], ang, Math.min(1500, 260 * v.z + 300), 80 * Math.sqrt(v.z), "157,107,255", 0.75);
+      streak(fx, head[0], head[1], ang, 200 * Math.sqrt(v.z), 30 * Math.sqrt(v.z), "255,255,255", 0.95);
+    }
+  }
+
+  /** 页面点 (px,py) 经过 view() 的变换后在画面上的位置 */
+  function project(el, v, px, py) {
+    const m = new DOMMatrix(el.style.transform);
+    const p = m.transformPoint(new DOMPoint(px - v.fx, py - v.fy, 0, 1));
+    return [p.x / p.w + v.fx, p.y / p.w + v.fy];
+  }
+  /** 四分之一尺寸的光效画布（每帧清空后使用） */
+  function fxCanvas() {
+    const c = $("fx"), g = c.getContext("2d");
+    show("fx", true); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height);
+    return g;
+  }
+  /** 一道拖尾光：头部 (x,y) 最亮，沿 ang 的反方向渐隐；len、thick 为画面像素（画在四分之一画布上） */
+  function streak(g, x, y, ang, len, thick, rgb, a) {
+    const q = 4;
+    g.save(); g.translate(x / q, y / q); g.rotate(ang); g.translate(-len * 0.46 / q, 0); g.scale(len / 2 / q, thick / 2 / q);
+    const gr = g.createRadialGradient(0.84, 0, 0, 0, 0, 1);
+    gr.addColorStop(0, `rgba(${rgb},${a})`); gr.addColorStop(0.25, `rgba(${rgb},${(a * 0.45).toFixed(3)})`); gr.addColorStop(0.6, `rgba(${rgb},${(a * 0.12).toFixed(3)})`); gr.addColorStop(1, `rgba(${rgb},0)`);
+    g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 1, 0, Math.PI * 2); g.fill();
+    g.restore();
+  }
+
+  // ---- 速度线（画面横向流动的细线，位置完全由时间决定） ----
+  const PURPLE_RGB = "124,77,255", AMBER_RGB = "255,159,28";
+  const SPEED = (() => { let s = 777; const r = () => ((s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff); return Array.from({ length: 34 }, () => ({ y: r() * 2 - 1, len: 140 + r() * 420, k: 0.55 + r() * 1.1, x0: r() * 5000, a: 0.18 + r() * 0.32, w: 2 + r() * 3, grey: r() < 0.45 })); })();
+  function drawSpeedLines(t, disp, amount, cyLine, rgb) {
+    if (amount <= 0.02) return;
+    const c = $("speed"), g = c.getContext("2d");
+    show("speed", true);
+    g.clearRect(0, 0, W, H);
+    const span = W + 600;
+    for (const l of SPEED) {
+      const y = cyLine + l.y * (VERT ? 520 : 420);
+      if (Math.abs(y - cyLine) < 26) continue;            // 不挡进度线本身
+      let x = ((l.x0 - disp * l.k) % span + span) % span - 400;
+      const a = l.a * amount * (1 - Math.min(1, Math.abs(l.y) * 0.6));
+      const gr = g.createLinearGradient(x, 0, x + l.len, 0);
+      const col = l.grey ? "120,120,140" : rgb;
+      gr.addColorStop(0, `rgba(${col},0)`); gr.addColorStop(0.7, `rgba(${col},${a.toFixed(3)})`); gr.addColorStop(1, `rgba(${col},0)`);
+      g.fillStyle = gr; g.fillRect(x, y - l.w / 2, l.len, l.w);
+    }
+  }
+
+  // ---- 第 4 镜：进度线特写（按软件进度线的样式重建：圆角、末端渐亮、头部拖尾光晕） ----
+  function renderComet(t) {
+    const C = L.comet, c = $("comet"), g = c.getContext("2d"), gc = $("cometGlow"), gg = gc.getContext("2d");
+    const amber = t >= TL.amber;
+    const rgb = amber ? AMBER_RGB : "157,107,255", col = amber ? AMBER : PURPLE;
+    // 头部位置：13.5→14.0 冲刺，14.0 急停（带一点回弹），之后缓慢前进
+    let p;
+    if (t < TL.amber) p = mix(C.headA, C.headB, inQuad(lin(t, 13.5, TL.amber)) * 0.6 + lin(t, 13.5, TL.amber) * 0.4);
+    else p = C.headB + 0.012 * ring(t - TL.amber, 4, 12) * 0 + 0.03 * lin(t, TL.amber, 17.5) + 0.006 * (1 - Math.exp(-(t - TL.amber) * 20));
+    const len = C.x1 - C.x0, hx = C.x0 + len * p, y = C.y, th = C.th;
+    // 镜头：14.0 之后极慢推近；17.5 起冲进头部（缩放穿越）
+    let z = 1 + 0.04 * lin(t, TL.amber, 17.5), ox = hx, oy = y;
+    if (t >= TL.through[0]) z *= 1 + 14 * inCubic(lin(t, TL.through[0], TL.through[1]));
+    const cam = (x, yy) => [ox + (x - ox) * z, oy + (yy - oy) * z];
+    if (t >= TL.amber) { const d = t - TL.amber; shake = { x: 9 * ring(d, 13, 11), y: 6 * ring(d + 0.02, 17, 11) }; }
+
+    g.clearRect(0, 0, W, H); gg.clearRect(0, 0, gc.width, gc.height);
+    // 轨道
+    const [ax, ay] = cam(C.x0, y), [bx] = cam(C.x1, y), [hxs] = cam(hx, y), ths = th * z;
+    g.fillStyle = "rgba(17,17,20,0.08)"; g.beginPath(); g.roundRect(ax, ay - ths / 2, bx - ax, ths, ths / 2); g.fill();
+    // 填充：颜色 → 提亮 → 末端纯白（与软件进度线同样的渐变方式）
+    const lift = (k) => { const m = col.match(/\w\w/g).map(h => parseInt(h, 16)); return `rgb(${m.map(v => Math.round(v + (255 - v) * k)).join(",")})`; };
+    const gr = g.createLinearGradient(ax, 0, hxs, 0);
+    gr.addColorStop(0, col); gr.addColorStop(Math.max(0, 1 - 30 * z / Math.max(1, hxs - ax)), lift(0.35)); gr.addColorStop(1, "#FFFFFF");
+    g.fillStyle = gr; g.beginPath(); g.roundRect(ax, ay - ths / 2, hxs - ax, ths, ths / 2); g.fill();
+    // 头部拖尾光晕（四分之一尺寸）
+    const q = 4;
+    streak(gg, hxs + 10 * z, ay, 0, 900 * z, th * 7 * z, rgb, 0.8);
+    // 变色瞬间：一团暖光从头部炸开再退去
+    if (amber) {
+      const d = t - TL.amber, a = Math.exp(-d * 5) * 0.55, r = (160 + 520 * outCubic(d / 0.6)) * z;
+      const fl = gg.createRadialGradient(hxs / q, ay / q, 0, hxs / q, ay / q, r / q);
+      fl.addColorStop(0, `rgba(255,190,90,${a.toFixed(3)})`); fl.addColorStop(1, "rgba(255,190,90,0)");
+      gg.fillStyle = fl; gg.fillRect(0, 0, gc.width, gc.height);
+    }
+    // 脉冲光环（每拍一次）
+    for (const pt of TL.pulses) {
+      const d = t - pt; if (d < 0 || d > 0.48) continue;
+      const k = outCubic(d / 0.48), r = (24 + 300 * k) * z;
+      g.strokeStyle = `rgba(${AMBER_RGB},${(0.9 * (1 - k * k)).toFixed(3)})`; g.lineWidth = (16 * (1 - k) + 3) * z;
+      g.beginPath(); g.arc(hxs, ay, r, 0, Math.PI * 2); g.stroke();
+      const bloom = gg.createRadialGradient(hxs / q, ay / q, 0, hxs / q, ay / q, 70 * z / q);
+      bloom.addColorStop(0, `rgba(${AMBER_RGB},${(0.5 * (1 - k)).toFixed(3)})`); bloom.addColorStop(1, `rgba(${AMBER_RGB},0)`);
+      gg.fillStyle = bloom; gg.fillRect(0, 0, gc.width, gc.height);
+    }
+    // 头部亮点
+    g.fillStyle = "#FFFFFF"; g.beginPath(); g.arc(hxs - ths * 0.2, ay, ths * 0.32, 0, Math.PI * 2); g.fill();
+    // 冲刺时的速度线
+    if (t < TL.amber) drawSpeedLines(t, hx * 9, 1, y, "157,107,255");
+  }
+
+  // ---- 第 5 镜：动态壁纸（示意桌面） ----
+  function renderDesk(t, videoMs) {
+    driveClock(clockWinB, "B", "s5", videoMs, clock5(t));
+    const gB = geomB, fit = deskW / CB.w;
+    // 屏幕左上角在画面中的位置（镜头为 1 时）
+    const X0 = D.cx - deskW / 2, Y0 = D.cy - deskH / 2;
+    // 拉远：从“时间数字铺满画面”急速拉到整块屏幕
+    const kp = outExpo(lin(t, TL.pull[0], TL.pull[1]));
+    const focus = { x: (gB.hh.x + gB.ss.x + gB.ss.w) / 2 * fit, y: gB.time.cy * fit };   // 屏幕内坐标
+    const z0 = (VERT ? 1.15 : 0.92) * W / (gB.time.w * fit);
+    const z = Math.exp(mix(Math.log(z0), 0, kp));
+    // 每拍换一种背景，同时镜头换一个角度
+    let pi = 0; for (let i = 0; i < TL.papers.length; i++) if (t >= TL.papers[i]) pi = i + 1;
+    const ANG = [[0, 0, 1], [0, 0, 1], [-14, 5, 0.96], [12, -4, 0.98], [-8, -6, 1.02], [16, 4, 0.95], [-12, 3, 1.0], [6, -5, 0.97], [0, 0, 1.0]];
+    const [ry, rx, zs] = ANG[pi];
+    const k2 = pi >= 1 ? outCubic(lin(t, TL.papers[pi - 1], TL.papers[pi - 1] + 0.3)) : 0;
+    const zz = z * mix(1.035, 1, k2) * zs;
+    const cxS = mix(focus.x, deskW / 2, kp), cyS = mix(focus.y, deskH / 2, kp);
+    const sx = mix(W / 2, D.cx, kp), sy = mix(VERT ? H * 0.45 : H / 2, D.cy, kp);
+    const dc = $("deskCam");
+    dc.style.transform = `translate(${(X0 + (sx - D.cx) + (deskW / 2 - cxS) * 0).toFixed(2)}px,${(Y0 + (sy - D.cy)).toFixed(2)}px)`;
+    dc.style.transformOrigin = `${cxS.toFixed(2)}px ${cyS.toFixed(2)}px`;
+    dc.style.transform = `translate(${(sx - cxS).toFixed(2)}px,${(sy - cyS).toFixed(2)}px) perspective(2200px) rotateX(${rx}deg) rotateY(${ry}deg) scale(${zz.toFixed(5)})`;
+    // 背景：拉远阶段是干净浅灰，之后每拍一种
+    const want = PAPERS[Math.min(PAPERS.length - 1, pi)];
+    if ($("backdrop").__src !== want) { $("backdrop").src = want; $("backdrop").__src = want; }
+    // 拉远时的动态模糊（变化越快越糊）
+    const dz = Math.abs(Math.log(Math.exp(mix(Math.log(z0), 0, outExpo(lin(t + 1 / 30, TL.pull[0], TL.pull[1])))) / z));
+    setMotionBlur($("mbDesk"), dz * 60, dz * 60);
+    // 图标、任务栏：落位那一拍弹出（时钟在图标后面）
+    const ki = t >= TL.land ? outBack((t - TL.land) / 0.24) : 0;
+    show("icons", t >= TL.land); $("taskbar").style.visibility = t >= TL.land ? "visible" : "hidden";
+    for (const e of document.querySelectorAll(".icon")) e.style.transform = `scale(${mix(0.3, 1, ki).toFixed(4)})`;
+    $("taskbar").style.transform = `translateY(${((1 - Math.min(1, ki)) * 100).toFixed(2)}%)`;
+    show("monShadow", kp > 0.5);
+  }
+
+  // ---- 第 6 镜：玻璃（设置窗口飞入 → 拆成 4 层 → 合回去 → 一道光扫过） ----
+  function renderGlass(t, videoMs) {
+    const fake = clock6(t);
+    const exploded = t >= TL.iso[0] && t < TL.merge[1];
+    show("setFull", !exploded);
+    for (let i = 0; i < 4; i++) show("lay" + i, exploded);
+    const drive = (w) => { w.__fakeNow = fake; const cb = w.__raf; w.__raf = null; if (cb) cb(videoMs); syncAnims(w, videoMs, fake); };
+    if (!exploded) { drive(setWin); prevWin.__fakeNow = fake; prevWin.examClock.render(); syncAnims(prevWin, videoMs, fake); }
+    else { drive(layWins[0]); drive(layWins[2]); layPrev.__fakeNow = fake; layPrev.examClock.render(); syncAnims(layPrev, videoMs, fake); }
+
+    // 背后彩色光斑游走（四分之一尺寸）
+    const sp = $("spots"), g = sp.getContext("2d"), q = 4, u = (t - 23) / 5;
+    g.clearRect(0, 0, sp.width, sp.height);
+    const spots = [
+      { c: "157,107,255", a: 0.30, x: 0.22 + 0.30 * u, y: 0.30 + 0.10 * Math.sin(u * 5), r: 0.30 },
+      { c: "90,160,255", a: 0.24, x: 0.80 - 0.28 * u, y: 0.70 - 0.12 * Math.sin(u * 4), r: 0.30 },
+      { c: "255,140,200", a: 0.18, x: 0.55 + 0.18 * Math.sin(u * 6), y: 0.18 + 0.20 * u, r: 0.22 },
+      { c: "90,220,200", a: 0.16, x: 0.30 + 0.2 * Math.cos(u * 5), y: 0.80 - 0.1 * u, r: 0.20 },
+    ];
+    for (const s of spots) {
+      const cx = s.x * W / q, cy = s.y * H / q, rr = s.r * Math.max(W, H) / q;
+      const gr = g.createRadialGradient(cx, cy, 0, cx, cy, rr);
+      gr.addColorStop(0, `rgba(${s.c},${s.a})`); gr.addColorStop(0.5, `rgba(${s.c},${s.a * 0.4})`); gr.addColorStop(1, `rgba(${s.c},0)`);
+      g.fillStyle = gr; g.fillRect(0, 0, sp.width, sp.height);
+    }
+
+    const P = L.set;
+    // 飞入：从下方远处翻上来，23.5 到位
+    const kf = outCubic(lin(t, TL.setFly[0], TL.setFly[1]));
+    let ty = mix(H * 0.75, 0, kf), rx = mix(62, 0, kf), sc = mix(0.6, 1, kf), rz = 0, ryy = 0;
+    if (t >= TL.setFly[1]) { const r = ring(t - TL.setFly[1], 6, 10); sc = 1 + 0.025 * r; rx = -3 * r; }
+    // 斜俯视角（拆层时）：24.0→24.5 转过去，26.5→27.0 转回来
+    const ki = inOutCubic(lin(t, TL.iso[0], TL.iso[1])) * (1 - inOutCubic(lin(t, TL.merge[0], TL.merge[1])));
+    const orbit = 6 * Math.sin((t - TL.iso[0]) * 1.4) * ki;
+    rx += 44 * ki; rz += (-22 + orbit) * ki; sc *= mix(1, VERT ? 0.92 : 0.90, ki); ty += (VERT ? 130 : 120) * ki;
+    if (t >= TL.merge[1]) { const r = ring(t - TL.merge[1], 7, 11); sc *= 1 + 0.02 * r; shake = { x: 0, y: 6 * ring(t - TL.merge[1], 12, 14) }; }
+    $("setPos").style.transform = `translate(${(P.cx - SWZ / 2).toFixed(2)}px,${(P.cy - SHZ / 2 + ty).toFixed(2)}px)`;
+    const s3 = $("set3d");
+    s3.style.transformOrigin = `${SWZ / 2}px ${SHZ / 2}px`;
+    s3.style.transform = `perspective(2400px) rotateX(${rx.toFixed(3)}deg) rotateZ(${rz.toFixed(3)}deg) rotateY(${ryy}deg) scale(${sc.toFixed(5)})`;
+    // 拆层：每拍抬起一层（回弹），合上时一起落下
+    const GAP = VERT ? 135 : 120;
+    const km = inCubic(lin(t, TL.merge[0], TL.merge[1]));
+    for (let i = 1; i <= 3; i++) {
+      const at = TL.explode[i - 1];
+      const z = t < at ? 0 : GAP * i * outBack((t - at) / 0.3, 1.6) * (1 - km);
+      $("lay" + i).style.transform = `translateZ(${z.toFixed(2)}px)`;
+    }
+    $("lay0").style.transform = "translateZ(0px)";
+    // 投影：拆层和斜视时变淡
+    $("setShadow").style.opacity = (1 - 0.6 * ki).toFixed(3);
+    $("setShadow").style.transform = `translate(${-setShadowPad}px,${-setShadowPad + (VERT ? 0 : 0)}px) translateY(${ty.toFixed(1)}px) scale(${sc.toFixed(4)})`;
+    $("setShadow").style.transformOrigin = `${setShadowPad + SWZ / 2}px ${setShadowPad + SHZ / 2}px`;
+    // 一道光扫过玻璃
+    const sw = lin(t, TL.sweep[0], TL.sweep[1]);
+    const band = $("sheenBand");
+    band.style.transform = `translateX(${mix(-SWZ * 0.4, SWZ * 1.15, inOutCubic(sw)).toFixed(1)}px) rotate(18deg)`;
+    band.style.opacity = (t > TL.sweep[0] && t < TL.sweep[1] ? Math.sin(Math.PI * sw) : 0).toFixed(4);
+  }
+
+  // =====================================================================
+  // 六、事件清单（音效按它对齐）
+  // =====================================================================
+  function cues() {
+    const list = [];
+    const add = (name, t, extra) => {
+      const beat = Math.round(t / BEAT * 1000) / 1000;
+      list.push(Object.assign({ name, t: +t.toFixed(3), beat: beat + 1, bar: Math.floor(t / BAR) + 1, beatInBar: Math.floor(beat % 4) + 1 }, extra || {}));
+    };
+    TL.shots.forEach(s => add("shot" + s.id + "_start", s.start, { kind: "shot", label: s.name }));
+    TL.cuts.forEach(c => add(c.name, c.t, { kind: "cut", label: c.what, sfx: c.name.startsWith("wipe") ? "wipe" : c.name === "slam_start" ? "whoosh_in" : c.name === "cut_pullback" ? "whoosh_out" : "hit" }));
+    for (const o of T) o.parts.forEach((p, i) => {
+      if (i > 0 && p.at === o.parts[i - 1].at) return;
+      const strong = p.slam || o.anim === "slam";
+      add("text_" + o.id.slice(2) + (o.parts.length > 1 ? "_" + (i + 1) : ""), p.at, { kind: "text", text: p.s.trim(), anim: strong ? "slam" : o.anim, sfx: o.anim === "fade" ? null : strong ? "slam" : o.anim === "wipe" ? "swish" : "pop" });
+    });
+    TL.flashes.forEach(f => add(f.name, f.t, { kind: "flash", sfx: f.name === "flash_white" ? "flash" : null }));
+    add("purple_block", TL.purpleBlock[0], { kind: "color", sfx: "hit_big" });
+    add("slam_impact", TL.slam[1], { kind: "impact", sfx: "impact" });
+    add("push_in", TL.pushIn[0], { kind: "camera", sfx: "riser" });
+    add("comet_rush", TL.rush[0], { kind: "sfx", sfx: "rush", end: TL.rush[1] });
+    add("amber", TL.amber, { kind: "color", label: "进度线变琥珀色", sfx: "boom" });
+    TL.pulses.forEach((p, i) => add("pulse_" + (i + 1), p, { kind: "pulse", sfx: "pulse" }));
+    add("zoom_through", TL.through[0], { kind: "camera", sfx: "riser" });
+    add("icons_land", TL.land, { kind: "impact", sfx: "land" });
+    TL.papers.slice(1).forEach((p, i) => add("paper_" + (i + 2), p, { kind: "cut", label: "换背景", sfx: "tick" }));
+    add("set_fly_in", TL.setFly[0], { kind: "camera", sfx: "whoosh_in" });
+    add("set_land", TL.setFly[1], { kind: "impact", sfx: "impact_soft" });
+    add("iso_turn", TL.iso[0], { kind: "camera", sfx: "click" });
+    TL.explode.forEach((p, i) => add("layer_apart_" + (i + 1), p, { kind: "click", sfx: "click" }));
+    add("layers_merge", TL.merge[0], { kind: "camera", sfx: "riser_short" });
+    add("layers_closed", TL.merge[1], { kind: "click", sfx: "clunk" });
+    add("glass_sweep", TL.sweep[0], { kind: "light", sfx: "shimmer", end: TL.sweep[1] });
+    add("end_tone", 28.5, { kind: "sfx", sfx: "end_tone" });
+    add("end", DURATION, { kind: "end" });
+    // 同一时刻：有“砸”的重音时不再叠切镜声和“嘭”；有色块擦除声时不再叠“嗖”
+    const at = (t) => list.filter(e => e.t === +t.toFixed(3) && e.sfx).map(e => e.sfx);
+    for (const e of list) {
+      if (!e.sfx) continue;
+      const here = at(e.t);
+      if ((e.sfx === "hit" || e.sfx === "pop") && (here.includes("slam") || here.includes("hit_big"))) e.sfx = null;
+      else if (e.sfx === "whoosh_in" && here.includes("wipe")) e.sfx = null;
+    }
+    // 同一时刻同一种声音只留一个
+    const seen = new Set();
+    for (const e of list) { if (!e.sfx) continue; const k = e.t + "/" + e.sfx; if (seen.has(k)) e.sfx = null; else seen.add(k); }
+    return list.sort((a, b) => a.t - b.t || a.name.localeCompare(b.name));
+  }
+
+  // =====================================================================
+  // 七、初始化
+  // =====================================================================
+  let clockWinA, clockWinB, setWin, prevWin, layWins = [], layPrev;
+  async function init() {
+    buildStatic();
+    await Promise.all([400, 500, 700, 900].map(w => document.fonts.load(w + " 40px 'Promo Sans'", "桌面时钟")));
+    await document.fonts.ready;
+    for (const o of T) { o.el.style.display = "block"; o.el.__w = o.el.getBoundingClientRect().width; o.el.style.display = "none"; }
+    const [indexHtml, settingsHtml] = await Promise.all([loadText(WEB + "index.html"), loadText(WEB + "settings.html")]);
+    const clockHtml = patch(indexHtml);
+
+    show("sceneClock", true); show("sceneDesk", true);
+    clockWinA = await loadFrame($("clockA"), clockHtml, CA.w, CA.h);
+    clockWinB = await loadFrame($("clockB"), clockHtml, CB.w, CB.h);
+    for (const [w, ms] of [[clockWinA, clock2(4)], [clockWinB, clock5(18)]]) {
+      w.__fakeNow = ms; w.examClock.setTzOffset(TZ); w.examClock.applyConfig(CLOCK_CFG); await w.document.fonts.ready;
+      w.examClock.applyConfig({}); settleAnims(w);
+    }
+    geomA = readGeom(clockWinA, CA.w); geomB = readGeom(clockWinB, CB.w);
+    show("sceneClock", false); show("sceneDesk", false);
+
+    // 设置窗口：与软件一样把 index.html 的主题变量放进 settings.html；浅色主题、玻璃质感开
+    show("sceneGlass", true);
+    const base = patch(settingsHtml.replace("/*@THEME_VARS@*/", "/* 以下变量取自 index.html */\n" + themeVars(indexHtml)));
+    // 拆层用的 4 份：只显示其中一层（宣传片自己加的样式，软件页面不改）
+    const HIDE = "{display:none!important}";
+    const LAYER_CSS = [
+      `#glass,#rim,.edge,#ui,#toast,#undo${HIDE}`,                                                               // 0 背景：底色 + 色块
+      `body{background:transparent!important}#blobs,#ui,.edge,#toast,#undo${HIDE}`,                               // 1 玻璃层
+      `body{background:transparent!important}#blobs,#glass,#rim,.edge,#toast,#undo${HIDE}#ui,#ui *{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important}#ui svg{visibility:hidden!important}`,   // 2 卡片
+      `body{background:transparent!important}#blobs,#glass,#rim,.edge,#toast,#undo,#preview${HIDE}#ui *{background:transparent!important;border-color:transparent!important;box-shadow:none!important}`,   // 3 文字
+    ];
+    const STATE = { examTitle: "", roomNo: "", examEnabled: true, theme: "light", hour12: false, showSeconds: true, fontScale: 1, opacity: 1,
+      topMost: false, effects: true, glassEffect: true, warnMinutes: 15, sound: false, showUpcoming: true, showCountdown: true,
+      autoDeleteExpired: false, nextLeadMinutes: 30, endHoldMinutes: 30, wallpaperMode: false, wallpaperMonitor: "", autoStart: false, exams: EXAMS };
+    const INFO = { version: "1.0.0", winRadius: 8, wallpaperActive: false, monitors: [{ key: "", name: "主显示器（默认）" }],
+      about: { name: APP_NAME, version: "1.0.0", tagline: "考试倒计时桌面时钟", author: "DeepClaude", credit: "使用 Claude Code 辅助开发", repoUrl: "https://github.com/DeepClaude-sys/exam-clock" } };
+    async function openSettings(frameId, css, withPreview) {
+      let h = base;
+      if (css) h = h.replace("</style>", "</style><style>" + css + "</style>");
+      h = h.replace('src="index.html"', 'src="about:blank"');   // 预览小时钟另外装入（同样用假时钟）
+      const w = await loadFrame($(frameId), h, SWZ, SHZ);
+      w.document.documentElement.style.zoom = String(SZ);   // 相当于 Windows 显示缩放：仍按 760×520 排版
+      w.__fakeNow = clock6(23);
+      w.document.body.classList.remove("opening");
+      w.settingsUI.applyState(STATE, INFO);
+      w.settingsUI.showPage(Q.get("page") || "exams");
+      let pv = null;
+      if (withPreview) {
+        pv = await loadFrame(w.document.getElementById("preview-frame"), clockHtml);   // 尺寸由设置页面自己控制
+        pv.__fakeNow = clock6(23); pv.examClock.setTzOffset(TZ);
+        w.settingsUI.applyState(STATE, INFO);
+      }
+      w.settingsUI.setActive(true);
+      await w.document.fonts.ready; if (pv) await pv.document.fonts.ready;
+      settleAnims(w); if (pv) settleAnims(pv);
+      return [w, pv];
+    }
+    [setWin, prevWin] = await openSettings("setFrame", "", true);
+    for (let i = 0; i < 4; i++) {
+      const [w, pv] = await openSettings("layFrame" + i, LAYER_CSS[i], i === 2);
+      layWins[i] = w; if (pv) layPrev = pv;
+    }
+    show("sceneGlass", false);
+    window.promo.ready = true;
+  }
+
+  window.promo = { ready: false, renderAt, cues, FPS, BPM, DURATION, W, H, layout: VERT ? "vertical" : "landscape", TL, T };
+  init().catch((e) => { window.promo.error = String(e && e.stack || e); console.error(e); });
+})();
+</script>
+</body>
+</html>
