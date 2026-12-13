@@ -1,0 +1,182 @@
+{
+  "fps": 30,
+  "duration": 35,
+  "events": [
+    {
+      "name": "shot1_start",
+      "t": 0,
+      "label": "问与答"
+    },
+    {
+      "name": "caption1_in",
+      "t": 0.3,
+      "text": "考试时，最怕的是什么？"
+    },
+    {
+      "name": "caption1_out",
+      "t": 4
+    },
+    {
+      "name": "caption2_in",
+      "t": 4.4,
+      "text": "不知道还剩多久。"
+    },
+    {
+      "name": "shot2_start",
+      "t": 8,
+      "label": "一眼"
+    },
+    {
+      "name": "caption2_out",
+      "t": 8.1
+    },
+    {
+      "name": "reveal_swell",
+      "t": 8.1,
+      "sfx": "swell"
+    },
+    {
+      "name": "reveal_ding",
+      "t": 8.9,
+      "sfx": "ding"
+    },
+    {
+      "name": "second_tick_1",
+      "t": 9.5,
+      "sfx": "tick",
+      "gain": 1,
+      "clock": "10:11:58"
+    },
+    {
+      "name": "second_tick_2",
+      "t": 10.5,
+      "sfx": "tick",
+      "gain": 0.75,
+      "clock": "10:11:59"
+    },
+    {
+      "name": "caption3_in",
+      "t": 11,
+      "text": "一眼，就知道还剩多久。"
+    },
+    {
+      "name": "second_tick_3",
+      "t": 11.5,
+      "sfx": "tick",
+      "gain": 0.5,
+      "clock": "10:12:00"
+    },
+    {
+      "name": "second_tick_4",
+      "t": 12.5,
+      "sfx": "tick",
+      "gain": 0.28,
+      "clock": "10:12:01"
+    },
+    {
+      "name": "caption3_out",
+      "t": 14.7
+    },
+    {
+      "name": "shot3_start",
+      "t": 15,
+      "label": "最后几分钟"
+    },
+    {
+      "name": "white1",
+      "t": 15
+    },
+    {
+      "name": "amber",
+      "t": 16.1,
+      "sfx": "amber",
+      "clock": "10:45:00"
+    },
+    {
+      "name": "caption4_in",
+      "t": 16.9,
+      "text": "最后几分钟，它会提醒你。"
+    },
+    {
+      "name": "amber_breath_1",
+      "t": 18,
+      "sfx": "pulse"
+    },
+    {
+      "name": "amber_breath_2",
+      "t": 20,
+      "sfx": "pulse"
+    },
+    {
+      "name": "caption4_out",
+      "t": 20.6
+    },
+    {
+      "name": "shot4_start",
+      "t": 21,
+      "label": "融入桌面"
+    },
+    {
+      "name": "white2",
+      "t": 21
+    },
+    {
+      "name": "caption5_in",
+      "t": 22.2,
+      "text": "它就是你的桌面。"
+    },
+    {
+      "name": "land",
+      "t": 22.577,
+      "sfx": "land"
+    },
+    {
+      "name": "caption5_out",
+      "t": 25.9
+    },
+    {
+      "name": "shot5_start",
+      "t": 26.15,
+      "label": "玻璃"
+    },
+    {
+      "name": "white3",
+      "t": 26.15
+    },
+    {
+      "name": "glass_sweep",
+      "t": 28.1,
+      "sfx": "sweep",
+      "span": [
+        27.2,
+        29
+      ]
+    },
+    {
+      "name": "shot6_start",
+      "t": 30,
+      "label": "收尾"
+    },
+    {
+      "name": "white4",
+      "t": 30
+    },
+    {
+      "name": "end_title",
+      "t": 30.5,
+      "sfx": "end_tone"
+    },
+    {
+      "name": "end_sub",
+      "t": 31.5
+    },
+    {
+      "name": "end_credit",
+      "t": 32.2
+    },
+    {
+      "name": "end",
+      "t": 35
+    }
+  ]
+}

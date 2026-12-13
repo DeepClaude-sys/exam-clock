@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>桌面时钟 · 宣传片</title>
+<!--
+  “桌面时钟”宣传片（浅色、极简）。
+  - 由统一时间轴驱动：window.promo.renderAt(t) 给定秒数 t，画面完全确定（无 CSS 动画、无实时计时）。
+  - 主角是软件真实界面：直接读取 src/ExamClock/Web/index.html 和 settings.html（不改它们），
+    注入一个“假时钟”（覆盖 Date / 定时器），让真实页面在任意时刻渲染。
+  - 竖屏：?layout=vertical
+  - 时间轴事件清单：window.promo.cues()（渲染脚本把它写成 cues.json，音效按它对齐）
+  需要用 HTTP 打开（仓库根目录起一个静态服务器），见 promo-apple/README.md。
+-->
+<style>
+@font-face { font-family: "Promo Sans"; font-weight: 300; src: url(fonts/NotoSansSC-Light-subset.woff2) format("woff2"); }
+@font-face { font-family: "Promo Sans"; font-weight: 350; src: url(fonts/NotoSansSC-DemiLight-subset.woff2) format("woff2"); }
+@font-face { font-family: "Promo Sans"; font-weight: 400; src: url(fonts/NotoSansSC-Regular-subset.woff2) format("woff2"); }
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: #FFFFFF; overflow: hidden; }
+#stage { position: absolute; left: 0; top: 0; overflow: hidden; background: #FFFFFF;
+  font-family: "Promo Sans", "Noto Sans CJK SC", sans-serif; color: #111114;
+  -webkit-font-smoothing: antialiased; }
+.scene { position: absolute; inset: 0; display: none; }
+.abs { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+iframe { border: 0; display: block; background: transparent; }
+
+/* 字幕：一次只出现一句，大字、居中、细字重、字间距略宽 */
+.cap { position: absolute; left: 0; right: 0; text-align: center; white-space: nowrap;
+  font-weight: 300; letter-spacing: 0.08em; color: #111114; opacity: 0; }
+
+/* 窗口（时钟、设置）：圆角 + 细边 + 顶部细高光 + 极淡的彩色折射边 */
+.frame { position: absolute; left: 0; top: 0; overflow: hidden; }
+.rim { position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  box-shadow: inset 0 0 0 var(--hair) rgba(17,17,20,0.075), inset 0 var(--hl) 0 rgba(255,255,255,0.95); }
+.iris { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; padding: var(--iw);
+  background: linear-gradient(115deg, rgba(255,170,210,0.55), rgba(170,200,255,0.55) 30%, rgba(170,255,230,0.45) 55%, rgba(220,190,255,0.55) 80%, rgba(255,220,170,0.5));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  opacity: 0.55; }
+.sheen { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; overflow: hidden; }
+.sheen > div { position: absolute; top: -30%; height: 160%; width: 34%; left: 0;
+  background: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(150,190,255,0.10) 30%, rgba(255,255,255,0.62) 47%, rgba(255,255,255,0.70) 50%, rgba(255,255,255,0.62) 53%, rgba(255,170,215,0.10) 70%, rgba(255,255,255,0) 100%);
+  transform-origin: 50% 50%; }
+
+/* 结尾文字 */
+.end { position: absolute; left: 0; right: 0; text-align: center; white-space: nowrap; opacity: 0; }
+#endTitle { font-weight: 300; letter-spacing: 0.16em; color: #111114; }
+#endSub { font-weight: 350; letter-spacing: 0.12em; color: #6B6B73; }
+#endCredit { font-weight: 350; letter-spacing: 0.06em; color: #6B6B73; }
+
+#white { position: absolute; inset: 0; background: #FFFFFF; opacity: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <!-- 第 2、4 镜：时钟窗口（第 4 镜里落进示意桌面） -->
+  <div id="sceneClock" class="scene">
+    <div id="cam" class="abs">
+      <div id="desk" class="abs">
+        <img id="deskShadow" class="abs" alt="">
+        <div id="deskScreen" class="frame"><div class="rim"></div></div>
+      </div>
+      <div id="win" class="abs">
+        <img id="winShadow" class="abs" alt="">
+        <div id="win3d" class="abs">
+          <div id="winFrame" class="frame">
+            <iframe id="clockFrame" width="1920" height="1080" scrolling="no"></iframe>
+            <div class="iris"></div><div class="rim"></div>
+          </div>
+        </div>
+      </div>
+      <div id="icons" class="abs"></div>
+    </div>
+  </div>
+
+  <!-- 第 3 镜：进度线特写 -->
+  <div id="sceneLine" class="scene">
+    <img id="warmLight" class="abs" alt="">
+    <div id="lineCam" class="abs"><iframe id="lineFrame" width="1920" height="1080" scrolling="no"></iframe></div>
+  </div>
+
+  <!-- 第 5 镜：玻璃（设置窗口） -->
+  <div id="sceneGlass" class="scene">
+    <canvas id="spots" class="abs"></canvas>
+    <div id="set" class="abs">
+      <img id="setShadow" class="abs" alt="">
+      <div id="set3d" class="abs">
+        <div id="setFrameBox" class="frame">
+          <iframe id="setFrame" width="760" height="520" scrolling="no"></iframe>
+          <div class="iris"></div><div class="rim"></div>
+          <div class="sheen"><div id="sheenBand"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="cap" class="cap"></div>
+  <div id="endTitle" class="end">桌面时钟</div>
+  <div id="endSub" class="end"></div>
+  <div id="endCredit" class="end">由 Claude Code 及 DeepClaude 制作</div>
+  <div id="white"></div>
+</div>
+
+<script>
+"use strict";
+(function () {
+  // =====================================================================
+  // 一、基本参数
+  // =====================================================================
+  const Q = new URLSearchParams(location.search);
+  const VERT = Q.get("layout") === "vertical";
+  const W = VERT ? 1080 : 1920, H = VERT ? 1920 : 1080;
+  const FPS = 30, DURATION = 35;
+  const APP_NAME = "桌面时钟";                 // 与 src/ExamClock/Models/AppInfo.cs 的 Name 一致
+  // 仓库根目录没有 LICENSE 文件，所以不写“开源”，写“源码公开”（见 README）
+  const END_SUB = "免费 · 源码公开 · 不联网";
+  const WEB = "../src/ExamClock/Web/";
+  const $ = (id) => document.getElementById(id);
+
+  // 版式：横屏 / 竖屏分别排版（不是裁切）
+  const L = VERT ? {
+    capY: 1395, capSize: 54, qSize: 58,
+    clock: { cx: 540, cy: 820, w: 960 },
+    line: { zoom: 2.15, y: 840 },
+    desk: { cx: 540, cy: 830, w: 960, winFrac: 0.58 },
+    set: { cx: 540, cy: 900, scale: 1.26 },
+    end: { titleY: 880, titleSize: 96, subY: 1000, subSize: 32, creditY: 1760, creditSize: 24 },
+  } : {
+    capY: 935, capSize: 58, qSize: 62,
+    clock: { cx: 960, cy: 448, w: 1120 },
+    line: { zoom: 2.6, y: 468 },
+    desk: { cx: 960, cy: 452, w: 1300, winFrac: 0.56 },
+    set: { cx: 960, cy: 532, scale: 1.32 },
+    end: { titleY: 470, titleSize: 96, subY: 592, subSize: 30, creditY: 990, creditSize: 22 },
+  };
+
+  // =====================================================================
+  // 二、时间轴（秒）。所有画面和音效都从这里取时间。
+  // =====================================================================
+  const TL = {
+    shots: [
+      { id: 1, name: "问与答", start: 0, end: 8 },
+      { id: 2, name: "一眼", start: 8, end: 15 },
+      { id: 3, name: "最后几分钟", start: 15, end: 21 },
+      { id: 4, name: "融入桌面", start: 21, end: 26.15 },
+      { id: 5, name: "玻璃", start: 26.15, end: 30 },
+      { id: 6, name: "收尾", start: 30, end: 35 },
+    ],
+    // 字幕：[淡入开始, 淡入结束, 淡出开始, 淡出结束]，淡入淡出各 0.6 秒，停留 2.5 秒
+    captions: [
+      { text: "考试时，最怕的是什么？", t: [0.3, 0.9, 3.4, 4.0], center: true },
+      { text: "不知道还剩多久。", t: [4.4, 5.0, 7.5, 8.1], center: true },
+      { text: "一眼，就知道还剩多久。", t: [11.0, 11.6, 14.1, 14.7] },
+      { text: "最后几分钟，它会提醒你。", t: [16.9, 17.5, 20.0, 20.6] },
+      { text: "它就是你的桌面。", t: [22.2, 22.8, 25.3, 25.9] },
+    ],
+    // 白场过渡：[变白开始, 全白, 白场退去结束]
+    whites: [[14.7, 15.0, 15.4], [20.6, 21.0, 21.35], [25.9, 26.15, 26.5], [29.6, 30.0, 30.0]],
+    reveal: [8.1, 9.5],            // 第 2 镜：界面从白色中浮现
+    ding: 8.9,                     // 第 2 镜：玻璃“叮”
+    tickAnchor: 9.5,               // 第 2 镜：秒数在 9.5、10.5、11.5、12.5 秒跳动（各配一声“嗒”）
+    ticks: 4,
+    lapse: [12.6, 13.8, 120],      // 第 2 镜：从 12.6 秒起时间逐渐加速到 120 倍（2 小时考试的时间压缩）
+    warnAt: 16.1,                  // 第 3 镜：剩余时间到 15:00，进度线开始变琥珀色
+    breath: [17.0, 2.0],           // 第 3 镜：琥珀色之后的呼吸（开始时刻、周期）
+    land: [21.25, 22.85],          // 第 4 镜：时钟落进桌面
+    sweep: [27.2, 29.0],           // 第 5 镜：光扫过玻璃
+    end: { title: [30.5, 31.1], sub: [31.5, 32.1], credit: [32.2, 32.8] },
+  };
+
+  // 假时钟：虚构的考试 2026-12-07（星期一）09:00–11:00 数学，东八区
+  const TZ = 480;
+  const wall = (h, m, s) => Date.UTC(2026, 11, 7, h, m, s) - TZ * 60000;  // 墙上时间 → UTC 毫秒
+  const EXAMS = [
+    { date: "2026-12-07", subject: "数学", start: "09:00", end: "11:00" },
+    { date: "2026-12-07", subject: "英语", start: "14:30", end: "16:30" },
+    { date: "2026-12-07", subject: "物理", start: "16:50", end: "18:20" },
+  ];
+  const CLOCK_CFG = { theme: "light", hour12: false, showSeconds: true, fontScale: 1, examEnabled: true,
+    examTitle: "", roomNo: "", warnMinutes: 15, sound: false, showUpcoming: false, showCountdown: true,
+    effects: true, fullscreen: false, exams: EXAMS };
+
+  // ---------- 曲线 ----------
+  const clamp01 = (x) => Math.max(0, Math.min(1, x));
+  const lin = (t, a, b) => clamp01((t - a) / (b - a));
+  const smooth = (x) => { x = clamp01(x); return x * x * (3 - 2 * x); };
+  const sine = (x) => { x = clamp01(x); return 0.5 - 0.5 * Math.cos(Math.PI * x); };
+  const cubic = (x) => { x = clamp01(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+  const mix = (a, b, k) => a + (b - a) * k;
+  const fade4 = (t, q) => t < q[0] || t > q[3] ? 0 : t < q[1] ? sine(lin(t, q[0], q[1])) : t <= q[2] ? 1 : 1 - sine(lin(t, q[2], q[3]));
+
+  /** 变速时钟：rate(t) 是“考试时间 / 片子时间”的倍率；在 anchor 时刻墙上时间正好是 anchorMs。
+   *  按 1 毫秒步长数值积分（固定步长，结果完全确定）。 */
+  function makeClock(t0, t1, anchor, anchorMs, rate) {
+    const n = Math.round((t1 - t0) * 1000), table = new Float64Array(n + 1);
+    for (let i = 1; i <= n; i++) {
+      const ta = t0 + (i - 1) / 1000, tb = t0 + i / 1000;
+      table[i] = table[i - 1] + (rate(ta) + 4 * rate((ta + tb) / 2) + rate(tb)) / 6;  // 每步 1ms，Simpson
+    }
+    const ai = Math.round((anchor - t0) * 1000), base = table[ai];
+    return (t) => {
+      const x = Math.min(n, Math.max(0, (t - t0) * 1000)), i = Math.floor(x), f = x - i;
+      const v = i >= n ? table[n] : table[i] + (table[i + 1] - table[i]) * f;
+      return anchorMs + Math.round(v - base);
+    };
+  }
+  const ramp = (t, a, b, r0, r1) => mix(r0, r1, smooth(lin(t, a, b)));
+  // 第 2 镜：先 1 倍速（秒数正常跳动），再平滑加速到 120 倍
+  const clock2 = makeClock(8, 15, TL.tickAnchor, wall(10, 11, 58), (t) => ramp(t, TL.lapse[0], TL.lapse[1], 1, TL.lapse[2]));
+  // 第 3 镜：接近剩余 15 分钟时放慢（慢动作看清颜色过渡），之后缓慢前进
+  const clock3 = makeClock(15, 21, TL.warnAt, wall(10, 45, 0), (t) =>
+    t < 15.5 ? 40 : t < 16.0 ? ramp(t, 15.5, 16.0, 40, 0.5) : t < 17.0 ? 0.5 : ramp(t, 17.0, 18.0, 0.5, 6));
+  const clock4 = (t) => wall(10, 46, 10) + Math.round((t - 21) * 1000);
+  const clock5 = (t) => wall(10, 47, 20) + Math.round((t - 26.15) * 1000);
+
+  // =====================================================================
+  // 三、把真实页面装进 iframe：注入假时钟（覆盖 Date、定时器、requestAnimationFrame）
+  // =====================================================================
+  const FAKE = "<scr" + "ipt>(function(){var RD=Date;window.__fakeNow=RD.UTC(2026,11,7,1,0,0);" +
+    "function FD(){var a=arguments;if(!new.target)return new RD(window.__fakeNow).toString();" +
+    "return a.length?new (Function.prototype.bind.apply(RD,[null].concat([].slice.call(a))))():new RD(window.__fakeNow);}" +
+    "FD.prototype=RD.prototype;FD.now=function(){return window.__fakeNow};FD.UTC=RD.UTC;FD.parse=RD.parse;window.Date=FD;" +
+    "window.__raf=null;window.requestAnimationFrame=function(f){window.__raf=f;return 1};window.cancelAnimationFrame=function(){window.__raf=null};" +
+    "window.setTimeout=function(){return 0};window.setInterval=function(){return 0};" +
+    "})();</scr" + "ipt>";
+  const loadText = async (p) => (await fetch(p, { cache: "no-store" })).text();
+  function patch(html) { return html.split("@APP_NAME@").join(APP_NAME).replace("<head>", "<head>" + FAKE); }
+  // 与 src/ExamClock/Models/WebAssets.cs 相同：把 index.html 的两段主题变量放进 settings.html 的占位符
+  function themeVars(indexHtml) {
+    const a = indexHtml.indexOf(":root, body.theme-dark {"), b = indexHtml.indexOf("body.theme-light {", a), c = indexHtml.indexOf("\n}", b);
+    return indexHtml.substring(a, c + 2);
+  }
+  function loadFrame(frame, html) {
+    return new Promise((res) => { frame.addEventListener("load", () => res(frame.contentWindow), { once: true }); frame.srcdoc = html; });
+  }
+  async function fontsOf(win) { await win.document.fonts.ready; }
+
+  // 动画控制：页面自己的 CSS 动画/过渡全部暂停，每帧按时间设定进度
+  // - 由“时钟时间”触发的一次性动画（秒数滚动 200ms、进度线变色 400ms）：从触发那一整秒开始，按考试时间推进
+  // - 循环动画（冒号呼吸、设置窗口色块漂移）：按片子的真实时间推进
+  const animMeta = new WeakMap();
+  function syncAnims(win, videoMs, fakeMs) {
+    for (const a of win.document.getAnimations()) {
+      let m = animMeta.get(a);
+      if (!m) { m = { start: Math.floor(fakeMs / 1000) * 1000 }; animMeta.set(a, m); }
+      if (m.skip) continue;
+      const name = a.animationName || "";
+      const loop = name === "colonBreath" || name.indexOf("drift") === 0;
+      a.pause();
+      a.currentTime = loop ? videoMs : Math.max(0, fakeMs - m.start);
+    }
+  }
+  function settleAnims(win) {   // 载入时已经存在的一次性动画（如页面切换淡入）直接放到结束
+    for (const a of win.document.getAnimations()) {
+      const name = a.animationName || "";
+      if (name === "colonBreath" || name.indexOf("drift") === 0) continue;
+      try { a.finish(); } catch (e) { }
+      animMeta.set(a, { skip: true });
+    }
+  }
+
+  let clockWin, lineWin, setWin, prevWin;
+  const lastShotOf = new Map();   // 每个页面上一次渲染的镜头：换镜头时先重置（第一帧不滚动，和真实软件刚显示时一样）
+  function driveClock(win, key, shot, videoMs, fakeMs) {
+    win.__fakeNow = fakeMs;
+    if (lastShotOf.get(key) !== shot) { lastShotOf.set(key, shot); win.examClock.applyConfig({}); }
+    else win.examClock.render();
+    // 背景漂移是环境动效：软件里它随真实时间极慢地移动（3～4 分钟一个来回）。
+    // 片中时间被压缩时仍按真实流逝的时间计算（同一公式），否则加速段背景会来回晃动
+    if (win.examClock && win.document.getElementById("bgdrift")) {
+      const tt = (wall(10, 0, 0) + videoMs) / 1000, TAU = Math.PI * 2;
+      win.document.getElementById("bgdrift").style.transform = "translate3d(" + (4 * Math.sin(TAU * tt / 180)).toFixed(3) + "%," + (3 * Math.sin(TAU * tt / 240 + 1)).toFixed(3) + "%,0)";
+    }
+    syncAnims(win, videoMs, fakeMs);
+  }
+
+  // =====================================================================
+  // 四、静态图层（只画一次）：阴影、暖光、示意桌面
+  // =====================================================================
+  /** 柔和投影：四分之一尺寸绘制再放大。返回 {url, pad}（pad 为四周留出的像素，按原尺寸） */
+  function shadowImage(w, h, r, layers) {
+    const pad = Math.max(...layers.map(s => s.blur * 2.6 + s.dy)), q = 4, c = document.createElement("canvas");   // 留够模糊半径，投影边缘不被截断
+    c.width = Math.ceil((w + pad * 2) / q); c.height = Math.ceil((h + pad * 2) / q);
+    const g = c.getContext("2d");
+    for (const s of layers) {
+      g.save(); g.filter = "blur(" + (s.blur / q) + "px)"; g.fillStyle = "rgba(20,20,40," + s.alpha + ")";
+      const x = (pad + s.inset) / q, y = (pad + s.inset + s.dy) / q, ww = (w - 2 * s.inset) / q, hh = (h - 2 * s.inset) / q;
+      g.beginPath(); g.roundRect(x, y, ww, hh, r / q); g.fill(); g.restore();
+    }
+    dither(g, c.width, c.height, 2);
+    return { url: c.toDataURL("image/png"), pad, w: c.width * q, h: c.height * q };
+  }
+  function placeShadow(img, sh) { img.src = sh.url; img.style.width = sh.w + "px"; img.style.height = sh.h + "px"; img.style.transform = "translate(" + (-sh.pad) + "px," + (-sh.pad) + "px)"; return sh.pad; }
+  let setShadowPad = 0;
+
+  /** 抖动：给大面积柔和渐变加 ±1 级的固定伪随机扰动（只画一次，不随时间变化），避免 8 位色深的色带 */
+  function dither(g, w, h, amp = 2) {
+    const im = g.getImageData(0, 0, w, h), d = im.data;
+    let seed = 12345;
+    const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+    for (let i = 0; i < d.length; i += 4) {
+      if (!d[i + 3]) continue;
+      const n = rnd() + rnd() - 1;                 // 三角分布，-1～1
+      d[i + 3] = Math.max(0, Math.min(255, Math.round(d[i + 3] + n * amp)));
+    }
+    g.putImageData(im, 0, 0);
+  }
+  function warmLightImage() {      // 琥珀色暖光：很大、很淡的径向光（四分之一尺寸）
+    const c = document.createElement("canvas"); c.width = W / 2; c.height = H / 2;   // 两倍舞台大小（四分之一精度），平移时边缘不会进画面
+    const g = c.getContext("2d"), r = Math.min(W, H) / 4 * 0.95;
+    const grad = g.createRadialGradient(c.width / 2, c.height / 2, 0, c.width / 2, c.height / 2, r);
+    grad.addColorStop(0, "rgba(232,168,72,0.26)"); grad.addColorStop(0.45, "rgba(232,168,72,0.10)"); grad.addColorStop(1, "rgba(232,168,72,0)");
+    g.fillStyle = grad; g.fillRect(0, 0, c.width, c.height);
+    dither(g, c.width, c.height);
+    return c.toDataURL("image/png");
+  }
+
+  // 示意桌面图标：原创的简单几何形状（圆、三角、横线、方块），下方一条灰色短条代替文字
+  const ICONS = [
+    { bg: ["#E9E3FF", "#D9CEFF"], fg: "#8F73F0", shape: "circle" },
+    { bg: ["#E1EEFF", "#CCE0FA"], fg: "#5B8FD6", shape: "lines" },
+    { bg: ["#FFF0DE", "#FBE1C2"], fg: "#D29A55", shape: "tri" },
+    { bg: ["#DDF5EE", "#C7ECE1"], fg: "#4FAE93", shape: "square" },
+  ];
+  function iconSvg(ic, s) {
+    const c = s / 2, k = s * 0.2;
+    const g = { circle: `<circle cx="${c}" cy="${c}" r="${k}" fill="${ic.fg}"/>`,
+      lines: `<g stroke="${ic.fg}" stroke-width="${s * 0.06}" stroke-linecap="round"><line x1="${c - k}" y1="${c - k * 0.7}" x2="${c + k}" y2="${c - k * 0.7}"/><line x1="${c - k}" y1="${c}" x2="${c + k}" y2="${c}"/><line x1="${c - k}" y1="${c + k * 0.7}" x2="${c + k * 0.4}" y2="${c + k * 0.7}"/></g>`,
+      tri: `<path d="M${c} ${c - k} L${c + k * 1.05} ${c + k * 0.8} L${c - k * 1.05} ${c + k * 0.8} Z" fill="${ic.fg}" stroke="${ic.fg}" stroke-width="${s * 0.04}" stroke-linejoin="round"/>`,
+      square: `<rect x="${c - k * 0.9}" y="${c - k * 0.9}" width="${k * 1.8}" height="${k * 1.8}" rx="${k * 0.35}" fill="${ic.fg}"/>` }[ic.shape];
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${s}" height="${s}"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${ic.bg[0]}"/><stop offset="1" stop-color="${ic.bg[1]}"/></linearGradient></defs>` +
+      `<rect x="0.5" y="0.5" width="${s - 1}" height="${s - 1}" rx="${s * 0.24}" fill="url(#g)" stroke="rgba(17,17,20,0.06)"/>${g}</svg>`;
+  }
+
+  // 尺寸
+  const CW = 1920, CH = 1080;                        // 时钟页面的视口（与 1080p 屏幕相同）
+  const D = L.desk, deskW = D.w, deskH = D.w * 9 / 16, deskR = Math.round(deskW * 0.014);
+  const SW = 760, SH = 520;                          // 设置窗口（与软件 LogicalWidth/Height 相同）
+  const SZ = L.set.scale, SWZ = Math.round(SW * SZ), SHZ = Math.round(SH * SZ);   // 按显示缩放直接以最终尺寸渲染（文字清晰）
+
+  function buildStatic() {
+    const st = $("stage"); st.style.width = W + "px"; st.style.height = H + "px";
+    document.body.style.width = W + "px"; document.body.style.height = H + "px";
+
+    // 时钟窗口
+    const winR = 26;   // 页面坐标里的圆角（缩小后约 14px）
+    $("winFrame").style.cssText += `;width:${CW}px;height:${CH}px;border-radius:${winR}px;--hair:2px;--hl:2px;--iw:3px`;
+    placeShadow($("winShadow"), shadowImage(CW, CH, winR, [
+      { blur: 150, alpha: 0.085, inset: 60, dy: 90 },   // 大面积柔和环境阴影
+      { blur: 36, alpha: 0.07, inset: 24, dy: 26 },     // 贴近窗口的接触阴影
+    ]));
+    // 示意桌面
+    $("desk").style.transform = `translate(${D.cx - deskW / 2}px,${D.cy - deskH / 2}px)`;
+    $("deskScreen").style.cssText += `;width:${deskW}px;height:${deskH}px;border-radius:${deskR}px;--hair:1px;--hl:1px;` +
+      "background:linear-gradient(160deg,#FBF8F2 0%,#F6F4F0 38%,#EEF2F7 72%,#E6EDF5 100%)";
+    placeShadow($("deskShadow"), shadowImage(deskW, deskH, deskR, [
+      { blur: 90, alpha: 0.075, inset: 40, dy: 50 }, { blur: 18, alpha: 0.06, inset: 10, dy: 10 }]));
+    const s = Math.round(deskW * 0.044), icons = $("icons");
+    ICONS.forEach((ic, i) => {
+      const x = D.cx - deskW / 2 + deskW * 0.028, y = D.cy - deskH / 2 + deskH * 0.06 + i * deskH * 0.17;
+      const im = document.createElement("img");
+      im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(iconSvg(ic, s));
+      im.className = "abs"; im.style.transform = `translate(${x}px,${y}px)`; icons.appendChild(im);
+      const bar = document.createElement("div");
+      bar.className = "abs"; bar.style.cssText = `width:${s * 0.7}px;height:${Math.max(3, s * 0.09)}px;border-radius:9px;background:rgba(17,17,20,0.16);transform:translate(${x + s * 0.15}px,${y + s * 1.16}px)`;
+      icons.appendChild(bar);
+    });
+
+    // 进度线特写
+    const wl = $("warmLight"); wl.src = warmLightImage(); wl.style.width = 2 * W + "px"; wl.style.height = 2 * H + "px";
+
+    // 设置窗口
+    const sr = 8;
+    $("setFrameBox").style.cssText += `;width:${SWZ}px;height:${SHZ}px;border-radius:${sr * SZ}px;--hair:1px;--hl:1px;--iw:2px`;
+    setShadowPad = placeShadow($("setShadow"), shadowImage(SWZ, SHZ, sr * SZ, [
+      { blur: 70, alpha: 0.10, inset: 30, dy: 48 }, { blur: 16, alpha: 0.07, inset: 8, dy: 12 }]));
+    const sp = $("spots"); sp.width = W / 4; sp.height = H / 4; sp.style.width = W + "px"; sp.style.height = H + "px";
+
+    // 文字
+    const cap = $("cap"); cap.style.fontSize = L.capSize + "px";
+    const E = L.end;
+    $("endTitle").style.cssText += `;font-size:${E.titleSize}px;top:${E.titleY - E.titleSize * 0.7}px`;
+    $("endSub").textContent = END_SUB;
+    $("endSub").style.cssText += `;font-size:${E.subSize}px;top:${E.subY - E.subSize * 0.7}px`;
+    $("endCredit").style.cssText += `;font-size:${E.creditSize}px;top:${E.creditY - E.creditSize * 0.7}px`;
+  }
+
+  // =====================================================================
+  // 五、每帧渲染
+  // =====================================================================
+  const shotAt = (t) => (TL.shots.find(s => t >= s.start && t < s.end) || TL.shots[TL.shots.length - 1]).id;
+  const show = (id, on) => { const e = $(id); const v = on ? "block" : "none"; if (e.style.display !== v) e.style.display = v; };
+  let barGeom = null;   // 进度线在页面里的位置（第 3 镜取景用）
+
+  function renderAt(t) {
+    const shot = shotAt(t), videoMs = Math.round(t * 1000);
+    show("sceneClock", shot === 2 || shot === 4);
+    show("sceneLine", shot === 3);
+    show("sceneGlass", shot === 5);
+
+    if (shot === 2) renderShot2(t, videoMs);
+    if (shot === 3) renderShot3(t, videoMs);
+    if (shot === 4) renderShot4(t, videoMs);
+    if (shot === 5) renderShot5(t, videoMs);
+
+    // 字幕（一次只有一句）
+    const cap = $("cap");
+    let c = null, a = 0;
+    for (const k of TL.captions) { const o = fade4(t, k.t); if (o > 0) { c = k; a = o; } }
+    if (c) {
+      if (cap.textContent !== c.text) cap.textContent = c.text;
+      const y = c.center ? (VERT ? H * 0.47 : H / 2) : L.capY, size = c.center ? L.qSize : L.capSize;
+      cap.style.fontSize = size + "px"; cap.style.top = (y - size * 0.72) + "px";
+    }
+    cap.style.opacity = c ? a.toFixed(4) : "0";
+
+    // 片尾
+    const E = TL.end, hold = (q) => sine(lin(t, q[0], q[1]));
+    $("endTitle").style.opacity = (shot === 6 ? hold(E.title) : 0).toFixed(4);
+    $("endSub").style.opacity = (shot === 6 ? hold(E.sub) : 0).toFixed(4);
+    $("endCredit").style.opacity = (shot === 6 ? hold(E.credit) : 0).toFixed(4);
+
+    // 白场
+    let w = 0;
+    for (const [a0, a1, a2] of TL.whites) {
+      if (t >= a0 && t < a1) w = Math.max(w, sine(lin(t, a0, a1)));
+      else if (t >= a1 && t < a2) w = Math.max(w, 1 - sine(lin(t, a1, a2)));
+    }
+    $("white").style.opacity = w.toFixed(4);
+    return true;
+  }
+
+  /** 时钟窗口的位姿：中心 (cx,cy)、宽度 w（舞台像素）、3D 倾斜、上浮、圆角 */
+  function placeWin(cx, cy, w, rx, ry, lift, op, radiusPx) {
+    const s = w / CW;
+    $("win").style.transform = `translate(${(cx - CW / 2).toFixed(2)}px,${(cy - CH / 2 - lift).toFixed(2)}px) scale(${s.toFixed(5)})`;
+    $("win").style.transformOrigin = `${CW / 2}px ${CH / 2}px`;
+    $("win").style.opacity = op.toFixed(4);
+    $("win3d").style.transform = `perspective(${(3200).toFixed(0)}px) rotateX(${rx.toFixed(3)}deg) rotateY(${ry.toFixed(3)}deg)`;
+    $("win3d").style.transformOrigin = `${CW / 2}px ${CH / 2}px`;
+    if (radiusPx !== undefined) $("winFrame").style.borderRadius = (radiusPx / s).toFixed(2) + "px";
+  }
+  function setCam(id, s, ox, oy, tx, ty) {   // 以 (ox,oy) 为中心缩放，再平移
+    const e = $(id);
+    e.style.transformOrigin = `${ox}px ${oy}px`;
+    e.style.transform = `translate(${tx.toFixed(2)}px,${ty.toFixed(2)}px) scale(${s.toFixed(5)})`;
+  }
+
+  // ---- 第 2 镜：一眼 ----
+  function renderShot2(t, videoMs) {
+    driveClock(clockWin, "clock", 2, videoMs, clock2(t));
+    show("desk", false); show("icons", false); show("winShadow", true);
+    const r = cubic(lin(t, TL.reveal[0], TL.reveal[1]));
+    const P = L.clock;
+    // 镜头极慢地推近（一种运动）；字幕出现后速度已经很慢
+    const k = sine(lin(t, 8, 15.2)) * 0.6 + 0.4 * (1 - Math.pow(1 - lin(t, 8, 15.2), 2));
+    setCam("cam", 1 + 0.055 * k, W / 2, P.cy, 0, 0);
+    placeWin(P.cx, P.cy, P.w, 5, -8, (1 - r) * 22, r, 14);
+  }
+
+  // ---- 第 3 镜：最后几分钟（只有这条线） ----
+  function renderShot3(t, videoMs) {
+    driveClock(lineWin, "line", 3, videoMs, clock3(t));
+    if (!barGeom) {
+      const r = lineWin.document.getElementById("bar-track").getBoundingClientRect();
+      barGeom = { x: r.left, y: r.top + r.height / 2, w: r.width };
+    }
+    const z = L.line.zoom, g = barGeom;
+    // 取景：让剩余 15 分钟附近（进度约 0.875）落在画面右侧三分之一处，镜头沿线向右极慢地平移
+    const focus = g.x + g.w * 0.875;
+    const pan = sine(lin(t, 15, 21));
+    const fx = mix(W * 0.70, W * 0.58, pan);      // 进度点在画面中的横向位置（从 70% 移到 58%）
+    const tx = fx - focus * z, ty = L.line.y - g.y * z;
+    $("lineCam").style.transformOrigin = "0 0";
+    $("lineCam").style.transform = `translate(${tx.toFixed(2)}px,${ty.toFixed(2)}px) scale(${z})`;
+    // 琥珀色出现后，一层很淡的暖光缓慢明暗（呼吸），不改变软件本身
+    const [b0, per] = TL.breath;
+    const env = lin(t, b0, b0 + 0.6) * (1 - lin(t, 20.4, 21));
+    const br = t > b0 ? Math.pow(Math.sin(Math.PI * (t - b0) / per), 2) : 0;
+    const wl = $("warmLight");
+    wl.style.opacity = (env * (0.3 + 0.7 * br) * 0.75).toFixed(4);
+    wl.style.transform = `translate(${(fx - W).toFixed(1)}px,${(L.line.y - H).toFixed(1)}px)`;
+  }
+
+  // ---- 第 4 镜：融入桌面 ----
+  function renderShot4(t, videoMs) {
+    driveClock(clockWin, "clock", 4, videoMs, clock4(t));
+    show("desk", true); show("icons", true);
+    const D = L.desk;
+    setCam("cam", mix(1.07, 1.0, sine(lin(t, 21, 26))), W / 2, D.cy, 0, 0);   // 镜头缓慢拉远
+    const k = cubic(lin(t, TL.land[0], TL.land[1]));                         // 落位
+    const w0 = deskW * D.winFrac, w = mix(w0, deskW, k);
+    placeWin(D.cx, D.cy, w, 0, 0, (1 - k) * 18, 1, mix(14, deskR, k));
+    $("winShadow").style.opacity = (1 - smooth(lin(t, TL.land[0] + 0.3, TL.land[1]))).toFixed(4);
+    show("winShadow", k < 1);
+  }
+
+  // ---- 第 5 镜：玻璃（设置窗口缓慢旋转） ----
+  function renderShot5(t, videoMs) {
+    const fake = clock5(t);
+    setWin.__fakeNow = fake; prevWin.__fakeNow = fake;
+    prevWin.examClock.render(); syncAnims(prevWin, videoMs, fake);
+    // 设置窗口自己的边缘折射：调用它自己的 requestAnimationFrame 回调（时间戳用片子时间）
+    const cb = setWin.__raf; setWin.__raf = null; if (cb) cb(videoMs);
+    syncAnims(setWin, videoMs, fake);
+
+    // 背后淡淡的彩色光斑缓缓游走（四分之一尺寸绘制）
+    const sp = $("spots"), g = sp.getContext("2d"), q = 4, u = (t - 26.15) / 3.85;
+    g.clearRect(0, 0, sp.width, sp.height);
+    const spots = [
+      { c: "157,107,255", a: 0.16, x: 0.30 + 0.06 * u, y: 0.34 + 0.03 * Math.sin(u * 2), r: 0.34 },
+      { c: "110,170,255", a: 0.14, x: 0.72 - 0.05 * u, y: 0.62 - 0.02 * u, r: 0.32 },
+      { c: "120,220,200", a: 0.10, x: 0.56 + 0.03 * Math.sin(u * 3), y: 0.26 + 0.04 * u, r: 0.24 },
+    ];
+    for (const s of spots) {
+      const cx = s.x * W / q, cy = s.y * H / q, rr = s.r * Math.max(W, H) / q;
+      const gr = g.createRadialGradient(cx, cy, 0, cx, cy, rr);
+      gr.addColorStop(0, `rgba(${s.c},${s.a})`); gr.addColorStop(0.5, `rgba(${s.c},${s.a * 0.45})`); gr.addColorStop(1, `rgba(${s.c},0)`);
+      g.fillStyle = gr; g.fillRect(0, 0, sp.width, sp.height);
+    }
+
+    const P = L.set, k = sine(lin(t, 26.15, 30));
+    const ry = mix(-17, 9, k), rx = mix(5, 3, k);
+    $("set").style.transform = `translate(${P.cx - SWZ / 2}px,${P.cy - SHZ / 2}px)`;
+    $("set3d").style.transformOrigin = `${SWZ / 2}px ${SHZ / 2}px`;
+    $("set3d").style.transform = `perspective(2000px) rotateX(${rx.toFixed(3)}deg) rotateY(${ry.toFixed(3)}deg)`;
+    // 投影随旋转略微横移
+    $("setShadow").style.transform = `translate(${(-setShadowPad - ry * 2).toFixed(1)}px,${-setShadowPad}px)`;
+    // 一道光扫过玻璃表面
+    const sw = sine(lin(t, TL.sweep[0], TL.sweep[1]));
+    const band = $("sheenBand");
+    band.style.transform = `translateX(${mix(-SWZ * 0.45, SWZ * 1.15, sw).toFixed(1)}px) rotate(16deg)`;
+    band.style.opacity = (t > TL.sweep[0] && t < TL.sweep[1] ? Math.sin(Math.PI * lin(t, TL.sweep[0], TL.sweep[1])) : 0).toFixed(4);
+  }
+
+  // =====================================================================
+  // 六、事件清单（音效按它对齐）
+  // =====================================================================
+  function cues() {
+    const list = [];
+    const add = (name, t, extra) => list.push(Object.assign({ name, t: +t.toFixed(3) }, extra || {}));
+    TL.shots.forEach(s => add("shot" + s.id + "_start", s.start, { label: s.name }));
+    TL.captions.forEach((c, i) => { add("caption" + (i + 1) + "_in", c.t[0], { text: c.text }); add("caption" + (i + 1) + "_out", c.t[3]); });
+    TL.whites.forEach((w, i) => add("white" + (i + 1), w[1]));
+    add("reveal_swell", TL.reveal[0], { sfx: "swell" });
+    add("reveal_ding", TL.ding, { sfx: "ding" });
+    for (let i = 0; i < TL.ticks; i++) {
+      const tt = TL.tickAnchor + i, ms = clock2(tt);
+      add("second_tick_" + (i + 1), tt, { sfx: "tick", gain: [1, 0.75, 0.5, 0.28][i], clock: new Date(ms + TZ * 60000).toISOString().substr(11, 8) });
+    }
+    add("amber", TL.warnAt, { sfx: "amber", clock: "10:45:00" });
+    for (let k = 0; ; k++) {
+      const tp = TL.breath[0] + TL.breath[1] * (k + 0.5);
+      if (tp > 20.3) break;
+      add("amber_breath_" + (k + 1), tp, { sfx: "pulse" });
+    }
+    // 落位：落进桌面的动作完成 98% 的时刻
+    let tl = TL.land[0];
+    while (cubic(lin(tl, TL.land[0], TL.land[1])) < 0.98) tl += 1 / 1000;
+    add("land", tl, { sfx: "land" });
+    add("glass_sweep", (TL.sweep[0] + TL.sweep[1]) / 2, { sfx: "sweep", span: TL.sweep });
+    add("end_title", TL.end.title[0], { sfx: "end_tone" });
+    add("end_sub", TL.end.sub[0]); add("end_credit", TL.end.credit[0]);
+    add("end", DURATION);
+    return list.sort((a, b) => a.t - b.t);
+  }
+
+  // =====================================================================
+  // 七、初始化
+  // =====================================================================
+  async function init() {
+    buildStatic();
+    await Promise.all([300, 350, 400].map(w => document.fonts.load(w + " 40px 'Promo Sans'", "桌面时钟")));
+    const [indexHtml, settingsHtml] = await Promise.all([loadText(WEB + "index.html"), loadText(WEB + "settings.html")]);
+    const clockHtml = patch(indexHtml);
+
+    // 时钟（第 2、4 镜）
+    clockWin = await loadFrame($("clockFrame"), clockHtml);
+    // 进度线特写（第 3 镜）：同一个真实页面，只把进度线以外的元素隐藏，背景透明
+    const lineHtml = clockHtml.replace("</style>", "</style><style>body{background:transparent!important}#bgdrift,#header,#time,#bar-times,#date,#exam,#countdown{visibility:hidden!important}</style>");
+    lineWin = await loadFrame($("lineFrame"), lineHtml);
+    for (const [w, ms] of [[clockWin, wall(10, 11, 56)], [lineWin, wall(10, 44, 30)]]) {
+      w.__fakeNow = ms; w.examClock.setTzOffset(TZ); w.examClock.applyConfig(CLOCK_CFG); await fontsOf(w);
+      w.examClock.applyConfig({}); settleAnims(w);
+    }
+
+    // 设置窗口（第 5 镜）：和软件一样，把 index.html 的主题变量放进 settings.html；预览小时钟同样用假时钟
+    let sHtml = settingsHtml.replace("/*@THEME_VARS@*/", "/* 以下变量取自 index.html */\n" + themeVars(indexHtml));
+    sHtml = patch(sHtml).replace('src="index.html"', 'src="about:blank"');
+    $("setFrame").setAttribute("width", SWZ); $("setFrame").setAttribute("height", SHZ);
+    setWin = await loadFrame($("setFrame"), sHtml);
+    setWin.document.documentElement.style.zoom = String(SZ);   // 相当于 Windows 的显示缩放：页面仍按 760×520 排版
+    setWin.__fakeNow = wall(10, 47, 20);
+    setWin.document.body.classList.remove("opening");
+    setWin.settingsUI.applyState(
+      { examTitle: "", roomNo: "", examEnabled: true, theme: "light", hour12: false, showSeconds: true, fontScale: 1, opacity: 1,
+        topMost: false, effects: true, glassEffect: true, warnMinutes: 15, sound: false, showUpcoming: true, showCountdown: true,
+        autoDeleteExpired: false, nextLeadMinutes: 30, endHoldMinutes: 30, wallpaperMode: false, wallpaperMonitor: "", autoStart: false, exams: EXAMS },
+      { version: "1.0.0", winRadius: 8, wallpaperActive: false, monitors: [{ key: "", name: "主显示器（默认）" }],
+        about: { name: APP_NAME, version: "1.0.0", tagline: "考试倒计时桌面时钟", author: "DeepClaude", credit: "使用 Claude Code 辅助开发", repoUrl: "https://github.com/DeepClaude-sys/exam-clock" } });
+    setWin.settingsUI.showPage(Q.get("page") || "appearance");
+    const pf = setWin.document.getElementById("preview-frame");
+    prevWin = await loadFrame(pf, clockHtml);   // 载入后 settings.html 自己的 load 处理会把主题等配置交给预览时钟
+    prevWin.__fakeNow = wall(10, 47, 20); prevWin.examClock.setTzOffset(TZ);
+    setWin.settingsUI.setActive(true);
+    await fontsOf(setWin); await fontsOf(prevWin);
+    settleAnims(setWin); settleAnims(prevWin);
+    window.promo.ready = true;
+  }
+
+  window.promo = { ready: false, renderAt, cues, FPS, DURATION, W, H, layout: VERT ? "vertical" : "landscape", TL };
+  init().catch((e) => { window.promo.error = String(e && e.stack || e); console.error(e); });
+})();
+</script>
+</body>
+</html>
