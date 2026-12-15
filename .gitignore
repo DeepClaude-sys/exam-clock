@@ -8,3 +8,9 @@ android/build/
 
 # 备份里的旧版 exe 只保存在本地，不提交到 Git
 backup/**/*.exe
+
+# 宣传片（promo-aurora）：参考仓库、字体、临时帧只在本地，不提交
+promo-aurora/_ref/
+promo-aurora/_fonts/
+promo-aurora/_proto/
+promo-aurora/out/

@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>桌面时钟 · 宣传片（极光玻璃）</title>
+<!--
+  宣传片页面。每一帧只由时间 t 决定：window.renderAt(t)。
+  横屏 1920×1080：index.html        竖屏 1080×1920：index.html?v=1
+  主角是软件真实的时钟页面 /src/ExamClock/Web/index.html（iframe 加载，不复制、不修改），用可控的假时钟驱动。
+-->
+<style>
+@font-face { font-family: "NSC"; src: url(/promo-aurora/_fonts/NotoSansSC-VF.ttf) format("truetype"); font-weight: 100 900; font-display: block; }
+html, body { margin: 0; padding: 0; overflow: hidden; background: #F7F6FB; }
+body { width: var(--W); height: var(--H); font-family: "NSC", sans-serif; color: #111114; -webkit-font-smoothing: antialiased; }
+#aur, #grain { position: absolute; left: 0; top: 0; width: var(--W); height: var(--H); }
+#grain { pointer-events: none; }
+.layer { position: absolute; left: 0; top: 0; width: var(--W); height: var(--H); }
+#world { perspective: 2400px; }
+
+/* 暖光：最后几分钟时在卡片后面轻轻呼吸（是环境光，不是软件里的效果） */
+#warm { position: absolute; left: 0; top: 0; border-radius: 50%; opacity: 0;
+  background: radial-gradient(closest-side, rgba(255,170,70,0.55), rgba(255,170,70,0.22) 45%, rgba(255,170,70,0) 100%); }
+
+/* 装饰玻璃：只是玻璃片，不代表任何功能 */
+.orb { position: absolute; left: 0; top: 0; border-radius: 50%;
+  background: linear-gradient(150deg, rgba(255,255,255,0.22), rgba(255,255,255,0.05) 55%, rgba(255,255,255,0.08));
+  -webkit-backdrop-filter: blur(22px) saturate(150%); backdrop-filter: blur(22px) saturate(150%);
+  box-shadow: 0 30px 60px -18px rgba(70,50,150,0.25), inset 0 0 0 1px rgba(255,255,255,0.45), inset 0 1px 0 rgba(255,255,255,0.75); }
+
+/* 主角玻璃卡片 */
+#card { position: absolute; left: 0; top: 0; border-radius: 44px; overflow: hidden; transform-origin: 50% 50%;
+  background: linear-gradient(135deg, rgba(255,255,255,0.20) 0%, rgba(255,255,255,0.07) 38%, rgba(255,255,255,0.06) 70%, rgba(255,255,255,0.10) 100%);
+  -webkit-backdrop-filter: blur(32px) saturate(150%); backdrop-filter: blur(32px) saturate(150%);
+  box-shadow: 0 60px 120px -30px rgba(64,44,150,0.34), 0 22px 44px -16px rgba(64,44,150,0.20), 0 0 0 1px rgba(90,70,170,0.10); }
+#card > * { position: absolute; left: 0; top: 0; }
+#wall { width: 100%; height: 100%; opacity: 0; }
+#clock { border: 0; background: transparent; }
+#rim { inset: 0; width: 100%; height: 100%; border-radius: inherit; pointer-events: none;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.30), inset 0 1.5px 0 rgba(255,255,255,0.75), inset 0 -1px 0 rgba(255,255,255,0.18); }
+#sheen { width: 100%; height: 100%; pointer-events: none; opacity: 0.9;
+  background: linear-gradient(118deg, rgba(255,255,255,0) 30%, rgba(255,255,255,0.10) 42%, rgba(255,255,255,0) 54%); }
+
+/* 示意桌面（第 5 镜）：原创几何图标 + 示意任务栏 */
+#desk { width: 100%; height: 100%; pointer-events: none; }
+.dicon { position: absolute; width: 92px; height: 92px; border-radius: 24px; opacity: 0;
+  background: linear-gradient(150deg, rgba(255,255,255,0.62), rgba(255,255,255,0.30));
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  box-shadow: 0 10px 22px -8px rgba(60,40,140,0.30), inset 0 0 0 1px rgba(255,255,255,0.7); }
+.dicon svg, .tb svg { position: absolute; inset: 0; margin: auto; }
+.dicon svg { width: 50px; height: 50px; }
+#taskbar { position: absolute; height: 76px; border-radius: 0; opacity: 0;
+  background: linear-gradient(180deg, rgba(255,255,255,0.55), rgba(255,255,255,0.36));
+  -webkit-backdrop-filter: blur(24px) saturate(150%); backdrop-filter: blur(24px) saturate(150%);
+  box-shadow: 0 18px 36px -14px rgba(60,40,140,0.32), inset 0 0 0 1px rgba(255,255,255,0.75); }
+.tb { position: absolute; top: 12px; width: 52px; height: 52px; border-radius: 15px; background: rgba(255,255,255,0.45); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.8); }
+.tray { position: absolute; top: 33px; width: 10px; height: 10px; border-radius: 50%; background: rgba(90,80,140,0.35); }
+#schem { position: absolute; font-size: 22px; font-weight: 400; color: rgba(17,17,20,0.46); letter-spacing: 0.1em; opacity: 0; white-space: nowrap; }
+
+/* 液态玻璃透镜：背后的真实画面经过预计算位移贴图折射（SVG 滤镜），边缘三通道分开 = 色散 */
+#lens { position: absolute; left: 0; top: 0; border-radius: 50%; opacity: 0;
+  -webkit-backdrop-filter: url(#lf) saturate(1.12) brightness(1.03); backdrop-filter: url(#lf) saturate(1.12) brightness(1.03);
+  box-shadow: 0 34px 70px -14px rgba(50,30,120,0.30), 0 10px 22px -8px rgba(50,30,120,0.18); }
+#lensHi { position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  background:
+    radial-gradient(40% 20% at 34% 16%, rgba(255,255,255,0.58), rgba(255,255,255,0) 100%),
+    radial-gradient(30% 14% at 70% 88%, rgba(255,255,255,0.34), rgba(255,255,255,0) 100%),
+    radial-gradient(closest-side, rgba(255,255,255,0) 86%, rgba(255,255,255,0.20) 95%, rgba(255,255,255,0) 100%);
+  box-shadow: inset 0 0 0 1.5px rgba(255,255,255,0.88), inset 0 2px 1px rgba(255,255,255,0.9), inset 0 0 22px rgba(255,255,255,0.30), inset -14px -18px 36px rgba(110,90,200,0.14); }
+
+/* 文字：只用透明度 + 8px 位移入场 */
+.txt { position: absolute; left: 0; width: var(--W); text-align: center; white-space: nowrap; opacity: 0; font-weight: 300; color: #111114; }
+.cap { font-size: var(--cap); letter-spacing: 0.06em; }
+#title { font-size: var(--titleSize); font-weight: 300; letter-spacing: 0.16em; text-indent: 0.16em; }
+#tagline { font-size: var(--tagSize); font-weight: 300; letter-spacing: 0.12em; color: #2A2838; }
+#credit { font-size: var(--credSize); font-weight: 400; letter-spacing: 0.08em; color: rgba(17,17,20,0.56); }
+</style>
+</head>
+<body>
+<canvas id="aur"></canvas>
+<div id="world" class="layer">
+  <div id="warm"></div>
+  <div id="orbA" class="orb"></div>
+  <div id="orbB" class="orb"></div>
+  <div id="card">
+    <canvas id="wall"></canvas>
+    <iframe id="clock" src="/src/ExamClock/Web/index.html" scrolling="no"></iframe>
+    <div id="desk"></div>
+    <div id="sheen"></div>
+    <div id="rim"></div>
+  </div>
+  <div id="orbC" class="orb"></div>
+</div>
+<div id="schem">示意画面</div>
+<div id="lens"><div id="lensHi"></div></div>
+<div id="q1" class="txt cap">考试时，最怕的是什么？</div>
+<div id="q2" class="txt cap">不知道还剩多久。</div>
+<div id="sGlance" class="txt cap">一眼，就知道还剩多久。</div>
+<div id="sRemind" class="txt cap">最后几分钟，它会提醒你。</div>
+<div id="sDesktop" class="txt cap">它就是你的桌面。</div>
+<div id="title" class="txt">桌面时钟</div>
+<div id="tagline" class="txt">免费 · 源码公开 · 不联网</div>
+<div id="credit" class="txt">由 Claude Code 及 DeepClaude 制作</div>
+<canvas id="grain"></canvas>
+
+<svg width="0" height="0" style="position:absolute">
+  <filter id="lf" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+    <feImage id="lfMap" x="0" y="0" preserveAspectRatio="none" result="map" />
+    <feDisplacementMap in="SourceGraphic" in2="map" id="dR" xChannelSelector="R" yChannelSelector="G" result="r0" />
+    <feColorMatrix in="r0" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="rr" />
+    <feDisplacementMap in="SourceGraphic" in2="map" id="dG" xChannelSelector="R" yChannelSelector="G" result="g0" />
+    <feColorMatrix in="g0" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="gg" />
+    <feDisplacementMap in="SourceGraphic" in2="map" id="dB" xChannelSelector="R" yChannelSelector="G" result="b0" />
+    <feColorMatrix in="b0" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="bb" />
+    <feBlend in="rr" in2="gg" mode="screen" result="rg" />
+    <feBlend in="rg" in2="bb" mode="screen" />
+  </filter>
+</svg>
+<script type="module" src="/promo-aurora/film.js"></script>
+</body>
+</html>
